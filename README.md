@@ -90,7 +90,7 @@ Yuva-Attire/
 │   │   ├── App.jsx & main.jsx
 │   ├── index.html, vite.config.js, tailwind.config.js
 ├── server/                      # Node.js + Express REST API Backend
-│   ├── data/database.json       # Persistent Database Store
+│   ├── database.json       # Persistent Database Store
 │   ├── middleware/auth.js       # JWT & Admin Verification Middleware
 │   ├── routes/
 │   │   ├── admin.js             # Dashboard Analytics KPIs

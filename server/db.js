@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, 'data', 'database.json');
+const DB_PATH = path.join(__dirname, '', 'database.json');
 
 // Ensure data folder exists
 const dataDir = path.dirname(DB_PATH);
