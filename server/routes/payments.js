@@ -5,6 +5,7 @@ const Razorpay = require('razorpay');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { verifyToken, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { getVipConfig } = require('../vipConfig');
 
 // Razorpay setup (Uses provided env keys or standard sandbox test key)
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_YuvaAttireDemoKey2026';
@@ -150,10 +151,12 @@ router.post('/verify', optionalAuth, (req, res) => {
 
   // If VIP subscription, activate VIP status for user
   if (type === 'VIP_MEMBERSHIP' && req.user?.id) {
-    const oneYearFromNow = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    // Price, duration & plan name come from the admin's VIP Club Settings, not from the client
+    const vipConfig = getVipConfig();
+    const vipExpiry = new Date(Date.now() + (vipConfig.durationDays || 365) * 24 * 60 * 60 * 1000).toISOString();
     db.updateById('users', req.user.id, {
       isVip: true,
-      vipExpiry: oneYearFromNow
+      vipExpiry
     });
 
     const vipRecord = {
@@ -162,10 +165,11 @@ router.post('/verify', optionalAuth, (req, res) => {
       userName: customerName || req.user.name,
       userEmail: customerEmail || req.user.email,
       phone: req.user.phone || '',
-      amount: Number(amount) || 1000,
-      plan: '1_YEAR_VIP',
+      amount: vipConfig.price,
+      discountPercentage: vipConfig.discountPercentage,
+      plan: vipConfig.durationLabel || `${vipConfig.durationDays} Days VIP`,
       startDate: new Date().toISOString(),
-      endDate: oneYearFromNow,
+      endDate: vipExpiry,
       razorpayPaymentId: razorpay_payment_id,
       status: 'ACTIVE',
       totalSavings: 0,

@@ -19,7 +19,7 @@
 - **Payment Verification**: Cryptographic signature validation and automatic order creation with payment status logging.
 
 ### 👑 VIP Club Membership (₹1,000 / Year)
-- **Flat Extra 15% OFF** on every single order (automatically calculated and applied).
+- **Flat Extra Discount** on every single order (automatically calculated and applied).
 - **Free Express Shipping** with no minimum order value.
 - **Early 24-Hour Access** to sales and festive drops.
 - **₹500 Birthday Gift Voucher**.

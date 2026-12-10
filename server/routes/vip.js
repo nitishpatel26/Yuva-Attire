@@ -3,24 +3,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
-
-function getVipConfig() {
-  const defaultConfig = {
-    price: 1000,
-    discountPercentage: 15,
-    durationDays: 365,
-    durationLabel: '1 Year (365 Days)',
-    isActive: true,
-    benefits: [
-      'Flat Extra 15% OFF on every single order (No upper limit)',
-      'Free Express Shipping with zero minimum order value',
-      'Early 24-Hour VIP Access to Mega Sales & Festive Drops',
-      'Special ₹500 Birthday Gift Voucher for your child',
-      'Dedicated 24/7 Priority Parent Support & Quick Exchanges'
-    ]
-  };
-  return db.get('vipConfig', defaultConfig);
-}
+const { getVipConfig } = require('../vipConfig');
 
 // GET Public/Dynamic VIP Configuration & Benefits
 router.get('/config', (req, res) => {

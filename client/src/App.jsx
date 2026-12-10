@@ -3,6 +3,9 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-route
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
+import { MenuProvider } from './context/MenuContext';
+import { VipProvider } from './context/VipContext';
+import { SiteProvider } from './context/SiteContext';
 
 import Header from './components/common/Header';
 import Footer from './components/common/Footer';
@@ -17,6 +20,7 @@ import OrderSuccessPage from './pages/OrderSuccessPage';
 import WishlistPage from './pages/WishlistPage';
 import VipClubPage from './pages/VipClubPage';
 import UserProfilePage from './pages/UserProfilePage';
+import PolicyPage from './pages/PolicyPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 
 // ScrollToTop on every route and search param change
@@ -56,6 +60,11 @@ function AppContent() {
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/vip-club" element={<VipClubPage />} />
           <Route path="/profile" element={<UserProfilePage />} />
+          <Route path="/contact-us" element={<PolicyPage slug="contact-us" />} />
+          <Route path="/privacy-policy" element={<PolicyPage slug="privacy-policy" />} />
+          <Route path="/shipping-policy" element={<PolicyPage slug="shipping-policy" />} />
+          <Route path="/terms-and-conditions" element={<PolicyPage slug="terms-and-conditions" />} />
+          <Route path="/return-refund-policy" element={<PolicyPage slug="return-refund-policy" />} />
           <Route path="/myadmin" element={<AdminDashboardPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
@@ -79,13 +88,19 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <CartProvider>
-        <WishlistProvider>
-          <Router>
-            <AppContent />
-          </Router>
-        </WishlistProvider>
-      </CartProvider>
+      <SiteProvider>
+        <VipProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <MenuProvider>
+                <Router>
+                  <AppContent />
+                </Router>
+              </MenuProvider>
+            </WishlistProvider>
+          </CartProvider>
+        </VipProvider>
+      </SiteProvider>
     </AuthProvider>
   );
 }

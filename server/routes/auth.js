@@ -6,6 +6,10 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { JWT_SECRET, verifyToken } = require('../middleware/auth');
 
+const MAX_RESET_ATTEMPTS = 5;
+const RESET_LOCK_MS = 15 * 60 * 1000;
+const resetAttempts = new Map(); // email -> { count, first }
+
 // Register Customer (Validates email & required 10-digit mobile number, checks for duplicates)
 router.post('/register', (req, res) => {
   const { name, email, password, phone } = req.body;
@@ -187,6 +191,48 @@ router.post('/login', (req, res) => {
   });
 });
 
+// Reset Password: the user confirms the registered email + mobile number, then sets a new password (no email/SMS is sent)
+router.post('/reset-password', (req, res) => {
+  const { email, phone, password, confirmPassword } = req.body;
+
+  if (!email || !email.trim() || !phone || !phone.trim()) {
+    return res.status(400).json({ success: false, message: 'Please enter your registered email and mobile number.' });
+  }
+  if (!password || password.length < 6) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+  }
+  if (password !== confirmPassword) {
+    return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+
+  // Limit guessing: max 5 failed attempts per email per 15 minutes
+  const attempt = resetAttempts.get(cleanEmail);
+  if (attempt && attempt.count >= MAX_RESET_ATTEMPTS && Date.now() - attempt.first < RESET_LOCK_MS) {
+    return res.status(429).json({ success: false, message: 'Too many attempts. Please try again after 15 minutes.' });
+  }
+
+  const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+  const user = db.findOne('users', (u) => u.email.toLowerCase() === cleanEmail);
+  const phoneMatches = !!user && !!user.phone && user.phone.replace(/\D/g, '').slice(-10) === cleanPhone;
+
+  // Admin password is managed through ADMIN_PASSWORD in the environment, so it is not reset here
+  if (!user || user.role === 'admin' || cleanPhone.length < 10 || !phoneMatches) {
+    const prev = attempt && Date.now() - attempt.first < RESET_LOCK_MS ? attempt : { count: 0, first: Date.now() };
+    resetAttempts.set(cleanEmail, { count: prev.count + 1, first: prev.first });
+    return res.status(400).json({
+      success: false,
+      message: 'We could not verify these details. Please check your email and mobile number.'
+    });
+  }
+
+  resetAttempts.delete(cleanEmail);
+  db.updateById('users', user.id, { password: bcrypt.hashSync(password, 10) });
+
+  res.json({ success: true, message: 'Password updated successfully. You can now sign in with your new password.' });
+});
+
 // Get Current User Profile
 router.get('/me', verifyToken, (req, res) => {
   const user = db.findById('users', req.user.id);
@@ -237,35 +283,114 @@ router.put('/profile', verifyToken, (req, res) => {
   res.json({ success: true, message: 'Profile updated', user: userWithoutPassword });
 });
 
-// Add or update Address
+// ---------- Saved delivery addresses (customer address book) ----------
+const MAX_ADDRESSES = 10;
+
+// Validates and normalises an address submitted by the customer
+function buildAddress(body, user, existing = {}) {
+  const street = String(body.street || '').trim();
+  const city = String(body.city || '').trim();
+  const state = String(body.state || '').trim();
+  const pincode = String(body.pincode || '').trim();
+
+  if (!street || !city || !state) {
+    return { error: 'Street, city and state are required.' };
+  }
+  if (!/^\d{6}$/.test(pincode)) {
+    return { error: 'Pincode must be 6 digits.' };
+  }
+
+  return {
+    address: {
+      id: existing.id || `addr_${uuidv4().slice(0, 6)}`,
+      name: String(body.name || '').trim() || user.name,
+      street,
+      city,
+      state,
+      pincode,
+      phone: String(body.phone || '').trim() || user.phone || '',
+      isDefault: Boolean(body.isDefault)
+    }
+  };
+}
+
+const publicUser = (user) => {
+  const { password: _, ...rest } = user;
+  return rest;
+};
+
+// Add a new address (an identical street + pincode is not saved twice)
 router.post('/address', verifyToken, (req, res) => {
   const user = db.findById('users', req.user.id);
   if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-  const { name, street, city, state, pincode, phone, isDefault } = req.body;
-  const newAddr = {
-    id: `addr_${uuidv4().slice(0, 6)}`,
-    name: name || user.name,
-    street,
-    city,
-    state,
-    pincode,
-    phone: phone || user.phone,
-    isDefault: !!isDefault
-  };
+  const { address, error } = buildAddress(req.body, user);
+  if (error) return res.status(400).json({ success: false, message: error });
 
-  let addresses = [...(user.addresses || [])];
-  if (newAddr.isDefault) {
-    addresses = addresses.map((a) => ({ ...a, isDefault: false }));
-  } else if (addresses.length === 0) {
-    newAddr.isDefault = true;
+  const addresses = user.addresses || [];
+  const duplicate = addresses.find(
+    (a) => a.pincode === address.pincode && String(a.street).toLowerCase() === address.street.toLowerCase()
+  );
+  if (duplicate) {
+    return res.json({ success: true, message: 'This address is already saved', address: duplicate, addresses, user: publicUser(user) });
   }
-  addresses.push(newAddr);
+  if (addresses.length >= MAX_ADDRESSES) {
+    return res.status(400).json({ success: false, message: `You can save up to ${MAX_ADDRESSES} addresses. Please delete one first.` });
+  }
 
-  const updatedUser = db.updateById('users', user.id, { addresses });
-  const { password: _, ...userWithoutPassword } = updatedUser;
+  // The first address, or one marked as default, becomes the default
+  let next = addresses;
+  if (address.isDefault || addresses.length === 0) {
+    address.isDefault = true;
+    next = addresses.map((a) => ({ ...a, isDefault: false }));
+  }
+  next = [...next, address];
 
-  res.json({ success: true, message: 'Address saved', addresses: updatedUser.addresses, user: userWithoutPassword });
+  const updatedUser = db.updateById('users', user.id, { addresses: next });
+  res.json({ success: true, message: 'Address saved', address, addresses: updatedUser.addresses, user: publicUser(updatedUser) });
+});
+
+// Edit a saved address
+router.put('/address/:id', verifyToken, (req, res) => {
+  const user = db.findById('users', req.user.id);
+  if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+  const addresses = user.addresses || [];
+  const index = addresses.findIndex((a) => a.id === req.params.id);
+  if (index === -1) return res.status(404).json({ success: false, message: 'Address not found' });
+
+  const { address, error } = buildAddress(req.body, user, addresses[index]);
+  if (error) return res.status(400).json({ success: false, message: error });
+
+  let next = addresses.map((a, i) => (i === index ? address : a));
+  if (address.isDefault) {
+    next = next.map((a, i) => ({ ...a, isDefault: i === index }));
+  } else if (!next.some((a) => a.isDefault)) {
+    next[index] = { ...next[index], isDefault: true };
+  }
+
+  const updatedUser = db.updateById('users', user.id, { addresses: next });
+  res.json({ success: true, message: 'Address updated', address: next[index], addresses: updatedUser.addresses, user: publicUser(updatedUser) });
+});
+
+// Delete a saved address
+router.delete('/address/:id', verifyToken, (req, res) => {
+  const user = db.findById('users', req.user.id);
+  if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+  const addresses = user.addresses || [];
+  const remaining = addresses.filter((a) => a.id !== req.params.id);
+  if (remaining.length === addresses.length) {
+    return res.status(404).json({ success: false, message: 'Address not found' });
+  }
+
+  // Keep one default address if any remain
+  if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+    remaining[0] = { ...remaining[0], isDefault: true };
+  }
+
+  const updatedUser = db.updateById('users', user.id, { addresses: remaining });
+  res.json({ success: true, message: 'Address removed', addresses: updatedUser.addresses, user: publicUser(updatedUser) });
 });
 
 module.exports = router;

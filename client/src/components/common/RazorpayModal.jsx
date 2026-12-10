@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldCheck, CreditCard, Smartphone, Building, CheckCircle2, X, AlertCircle, Sparkles, Lock } from 'lucide-react';
+import { useVip } from '../../context/VipContext';
 
 export default function RazorpayModal({
   isOpen,
@@ -10,6 +11,7 @@ export default function RazorpayModal({
   onSuccess,
   onFailure
 }) {
+  const { vipDurationLabel } = useVip();
   const [activeTab, setActiveTab] = useState('upi'); // 'upi' | 'card' | 'netbanking'
   const [upiId, setUpiId] = useState('customer@okaxis');
   const [cardNumber, setCardNumber] = useState('4111 2222 3333 4444');
@@ -94,7 +96,7 @@ export default function RazorpayModal({
 
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md">
-              <span className="font-display font-black text-blue-700 text-xl tracking-tighter">R</span>
+              <span className="font-display font-bold text-blue-700 text-xl tracking-tighter">R</span>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -109,9 +111,9 @@ export default function RazorpayModal({
 
           <div className="mt-4 pt-4 border-t border-white/15 flex items-baseline justify-between">
             <span className="text-xs uppercase tracking-wider text-blue-200">
-              {type === 'VIP_MEMBERSHIP' ? 'VIP Club 1-Year Membership' : 'Total Payable Amount'}
+              {type === 'VIP_MEMBERSHIP' ? `VIP Club Membership (${vipDurationLabel})` : 'Total Payable Amount'}
             </span>
-            <div className="text-2xl font-black tracking-tight text-white flex items-center gap-1">
+            <div className="text-2xl font-bold tracking-tight text-white flex items-center gap-1">
               <span>₹{Number(amount).toLocaleString('en-IN')}</span>
             </div>
           </div>

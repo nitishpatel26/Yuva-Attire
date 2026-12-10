@@ -3,6 +3,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { verifyToken, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { getVipConfig } = require('../vipConfig');
 
 // Create New Order (Customer or Guest)
 router.post('/', optionalAuth, (req, res) => {
@@ -106,10 +107,10 @@ router.post('/', optionalAuth, (req, res) => {
 
   // VIP Member Benefit: Dynamic discount percentage + Free Express Shipping
   let vipDiscount = 0;
+  let vipDiscountPercent = 0;
   if (isVip) {
-    const vipConfig = db.get('vipConfig', { discountPercentage: 15 });
-    const discountRate = (vipConfig.discountPercentage || 15) / 100;
-    vipDiscount = Math.round((subtotal - couponDiscount) * discountRate);
+    vipDiscountPercent = getVipConfig().discountPercentage ?? 15;
+    vipDiscount = Math.round((subtotal - couponDiscount) * (vipDiscountPercent / 100));
   }
 
   // Shipping fee (Free if VIP or order > ₹999, else ₹99)
@@ -132,6 +133,7 @@ router.post('/', optionalAuth, (req, res) => {
     subtotal,
     discount: couponDiscount,
     vipDiscount,
+    vipDiscountPercent,
     shippingFee,
     tax,
     totalAmount,

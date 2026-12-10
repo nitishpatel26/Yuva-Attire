@@ -20,6 +20,8 @@ const vipRoutes = require('./routes/vip');
 const wishlistRoutes = require('./routes/wishlist');
 const couponRoutes = require('./routes/coupons');
 const adminRoutes = require('./routes/admin');
+const menuRoutes = require('./routes/menu');
+const siteRoutes = require('./routes/site');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -42,6 +44,8 @@ app.use('/api/vip', vipRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/menu', menuRoutes);
+app.use('/api/site', siteRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

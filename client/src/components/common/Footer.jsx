@@ -2,8 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Truck, RefreshCcw, Heart, Crown, Phone, Mail, MapPin, Sparkles, CreditCard } from 'lucide-react';
 import Logo from './Logo';
+import { useVip } from '../../context/VipContext';
 
 export default function Footer() {
+  const { vipPriceText: vipPrice, vipPeriod } = useVip();
+
   return (
     <footer className="bg-slate-900 text-slate-300 pt-16 pb-12 mt-20 border-t-4 border-brand-pink">
       {/* 4 Value Propositions Banner */}
@@ -56,14 +59,14 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
-            <Logo size="md" />
+            <Logo size="md" className="bg-white rounded-2xl p-2" />
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
               Yuva Attire brings cheerful, stylish, and high-comfort kids fashion, trendy footwear, educational wooden toys, and cute accessories. Designed with love for tiny trendsetters.
             </p>
             <div className="flex items-center gap-3 pt-2">
               <Link to="/vip-club" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 font-extrabold text-xs shadow-md">
                 <Crown className="w-4 h-4" />
-                <span>Join VIP Club • ₹1,000/yr</span>
+                <span>Join VIP Club • {vipPrice}/{vipPeriod}</span>
               </Link>
             </div>
           </div>
@@ -100,7 +103,12 @@ export default function Footer() {
               <li><Link to="/profile?tab=orders" className="hover:text-brand-pink transition">Track Your Order</Link></li>
               <li><Link to="/wishlist" className="hover:text-brand-pink transition">My Shortlist / Wishlist</Link></li>
               <li><Link to="/vip-club" className="hover:text-brand-pink transition">VIP Club Benefits</Link></li>
-              <li><span className="text-slate-400">Support: care@yuvaattire.com</span></li>
+              <li><Link to="/contact-us" className="hover:text-brand-pink transition">Contact Us</Link></li>
+              <li><Link to="/privacy-policy" className="hover:text-brand-pink transition">Privacy Policy</Link></li>
+              <li><Link to="/shipping-policy" className="hover:text-brand-pink transition">Shipping Policy</Link></li>
+              <li><Link to="/terms-and-conditions" className="hover:text-brand-pink transition">Terms & Conditions</Link></li>
+              <li><Link to="/return-refund-policy" className="hover:text-brand-pink transition">Return & Refund Policy</Link></li>
+              <li><span className="text-slate-400">Support: yuvaattire@gmain.com</span></li>
             </ul>
           </div>
         </div>

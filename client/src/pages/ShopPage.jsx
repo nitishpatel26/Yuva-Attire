@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, X, ArrowUpDown, Search, Filter, Sparkles, Check, Loader2, ArrowDown } from 'lucide-react';
+import { useMenu } from '../context/MenuContext';
 import ProductCard from '../components/common/ProductCard';
 import QuickViewModal from '../components/common/QuickViewModal';
 
 export default function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { categories: storeCategories } = useMenu();
 
   const [products, setProducts] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -170,7 +172,7 @@ export default function ShopPage() {
       {/* Top Header & Sort Row */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Kids Fashion, Footwear & Toy Store
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -258,10 +260,7 @@ export default function ShopPage() {
               <div className="space-y-1.5">
                 {[
                   { id: 'all', label: 'All Collections' },
-                  { id: 'clothing', label: 'Kids Clothing' },
-                  { id: 'shoes', label: 'Footwear & Shoes' },
-                  { id: 'toys', label: 'Toys & Games' },
-                  { id: 'accessories', label: 'Bags & Accessories' }
+                  ...storeCategories.map((c) => ({ id: c.id, label: c.label }))
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -343,7 +342,7 @@ export default function ShopPage() {
             <div className="pt-4 border-t border-slate-100">
               <div className="flex justify-between items-center mb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Max Price</h3>
-                <span className="text-xs font-black text-brand-pink">₹{maxPrice}</span>
+                <span className="text-xs font-bold text-brand-pink">₹{maxPrice}</span>
               </div>
               <input
                 type="range"
@@ -442,7 +441,7 @@ export default function ShopPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm lg:hidden flex justify-end">
           <div className="w-4/5 max-w-xs bg-white h-full p-6 overflow-y-auto space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="text-sm font-black text-slate-800">Filter Products</h3>
+              <h3 className="text-sm font-bold text-slate-800">Filter Products</h3>
               <button onClick={() => setIsMobileFilterOpen(false)} className="p-2 text-slate-400">
                 <X className="w-5 h-5" />
               </button>
@@ -452,15 +451,15 @@ export default function ShopPage() {
             <div>
               <h4 className="text-xs font-bold text-slate-400 mb-2 uppercase">Category</h4>
               <div className="space-y-1">
-                {['all', 'clothing', 'shoes', 'toys', 'accessories'].map((c) => (
+                {[{ id: 'all', label: 'All' }, ...storeCategories.map((c) => ({ id: c.id, label: c.label }))].map((c) => (
                   <button
-                    key={c}
-                    onClick={() => { setCategory(c); updateParam('category', c); }}
-                    className={`w-full text-left p-2 rounded-xl text-xs font-bold capitalize ${
-                      category === c ? 'bg-brand-pink text-white' : 'text-slate-700'
+                    key={c.id}
+                    onClick={() => { setCategory(c.id); updateParam('category', c.id); }}
+                    className={`w-full text-left p-2 rounded-xl text-xs font-bold ${
+                      category === c.id ? 'bg-brand-pink text-white' : 'text-slate-700'
                     }`}
                   >
-                    {c}
+                    {c.label}
                   </button>
                 ))}
               </div>

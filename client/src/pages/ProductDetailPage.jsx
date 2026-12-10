@@ -8,6 +8,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
+import { useVip } from '../context/VipContext';
 import ProductCard from '../components/common/ProductCard';
 
 export default function ProductDetailPage() {
@@ -16,6 +17,7 @@ export default function ProductDetailPage() {
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const { user, isVip, isAuthenticated } = useAuth();
+  const { vipDiscountRate, vipDiscountPercent } = useVip();
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -93,7 +95,7 @@ export default function ProductDetailPage() {
   const discountPercentage = originalPrice > price
     ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : (product.discountPercentage || 0);
-  const vipPrice = Math.round(price * 0.85);
+  const vipPrice = Math.round(price * (1 - vipDiscountRate));
   const wishlisted = isWishlisted(product.id);
 
   const handleAddToCart = () => {
@@ -208,12 +210,12 @@ export default function ProductDetailPage() {
               className="w-full h-full object-cover object-top"
             />
             {product.discountPercentage > 0 && (
-              <span className="absolute top-4 left-4 px-3 py-1 rounded-xl bg-brand-pink text-white text-xs font-black uppercase tracking-wider shadow-md">
+              <span className="absolute top-4 left-4 px-3 py-1 rounded-xl bg-brand-pink text-white text-xs font-bold uppercase tracking-wider shadow-md">
                 {product.discountPercentage}% OFF
               </span>
             )}
             {product.isSoldOut || product.totalStock === 0 ? (
-              <span className="absolute top-4 right-4 px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-wider shadow-md">
+              <span className="absolute top-4 right-4 px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-bold uppercase tracking-wider shadow-md">
                 SOLD OUT
               </span>
             ) : null}
@@ -243,7 +245,7 @@ export default function ProductDetailPage() {
             <div className="flex items-center gap-2 text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2">
               <span className="text-brand-pink">{product.gender}</span> • <span>{product.category}</span> • <span>Age: {product.ageGroup}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
               {product.title}
             </h1>
             <p className="text-xs text-slate-400 mt-1 font-mono">SKU: {product.sku}</p>
@@ -268,7 +270,7 @@ export default function ProductDetailPage() {
           {/* Price Card with VIP Discount */}
           <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200/80 space-y-3">
             <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-black text-slate-900">
+              <span className="text-3xl font-bold text-slate-900">
                 ₹{price.toLocaleString('en-IN')}
               </span>
               {originalPrice > price && (
@@ -277,7 +279,7 @@ export default function ProductDetailPage() {
                 </span>
               )}
               {discountPercentage > 0 && (
-                <span className="px-2.5 py-0.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-black">
+                <span className="px-2.5 py-0.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold">
                   Save {discountPercentage}%
                 </span>
               )}
@@ -285,13 +287,13 @@ export default function ProductDetailPage() {
 
             {/* VIP Club Special Price Box */}
             <div className="p-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 text-slate-900 flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-2 font-black text-xs">
+              <div className="flex items-center gap-2 font-bold text-xs">
                 <Crown className="w-4 h-4 fill-slate-900" />
                 <span>VIP Club Member Price:</span>
               </div>
               <div className="text-right">
-                <span className="text-base font-black">₹{vipPrice.toLocaleString('en-IN')}</span>
-                <span className="text-[10px] font-bold block text-slate-800">(Extra 15% OFF)</span>
+                <span className="text-base font-bold">₹{vipPrice.toLocaleString('en-IN')}</span>
+                <span className="text-[10px] font-bold block text-slate-800">(Extra {vipDiscountPercent}% OFF)</span>
               </div>
             </div>
           </div>
@@ -331,7 +333,7 @@ export default function ProductDetailPage() {
                       <div className="flex items-center gap-1.5">
                         <span>{s.size}</span>
                         {sizePrice && sizePrice !== (product.discountPrice || product.price) && (
-                          <span className={`text-[11px] font-black ${selectedSize === s.size ? 'text-amber-300' : 'text-brand-pink'}`}>
+                          <span className={`text-[11px] font-bold ${selectedSize === s.size ? 'text-amber-300' : 'text-brand-pink'}`}>
                             • ₹{sizePrice.toLocaleString('en-IN')}
                           </span>
                         )}
@@ -378,7 +380,7 @@ export default function ProductDetailPage() {
               <button
                 disabled={product.isSoldOut || product.totalStock === 0}
                 onClick={handleAddToCart}
-                className={`flex-1 py-4 px-6 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition ${
+                className={`flex-1 py-4 px-6 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition ${
                   product.isSoldOut || product.totalStock === 0
                     ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                     : isAdded
@@ -402,7 +404,7 @@ export default function ProductDetailPage() {
               <button
                 disabled={product.isSoldOut || product.totalStock === 0}
                 onClick={handleBuyNow}
-                className="py-4 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm transition shadow-md"
+                className="py-4 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm transition shadow-md"
               >
                 Direct Buy
               </button>
@@ -469,8 +471,8 @@ export default function ProductDetailPage() {
       <section className="pt-12 border-t border-slate-100 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-black text-brand-pink uppercase tracking-wider">Parent Feedback</span>
-            <h2 className="text-2xl font-black text-slate-900 mt-1">Customer Reviews & Ratings</h2>
+            <span className="text-xs font-bold text-brand-pink uppercase tracking-wider">Parent Feedback</span>
+            <h2 className="text-2xl font-bold text-slate-900 mt-1">Customer Reviews & Ratings</h2>
           </div>
 
           <button
@@ -485,7 +487,7 @@ export default function ProductDetailPage() {
         {/* Write Review Form Card */}
         {isWritingReview && (
           <div className="p-6 sm:p-8 rounded-3xl bg-brand-cream/40 border border-brand-pink/20 shadow-sm space-y-4 animate-fadeIn">
-            <h3 className="text-sm font-black text-slate-800">Share Your Experience with this Outfit / Toy</h3>
+            <h3 className="text-sm font-bold text-slate-800">Share Your Experience with this Outfit / Toy</h3>
             <p className="text-xs text-slate-500">Help other parents choose the perfect fit and comfort for their children.</p>
 
             {reviewSuccessMsg && (
@@ -525,7 +527,7 @@ export default function ProductDetailPage() {
                       />
                     </button>
                   ))}
-                  <span className="ml-2 font-black text-slate-800 text-sm">{reviewRating} Stars</span>
+                  <span className="ml-2 font-bold text-slate-800 text-sm">{reviewRating} Stars</span>
                 </div>
               </div>
 
@@ -579,7 +581,7 @@ export default function ProductDetailPage() {
               <button
                 type="submit"
                 disabled={reviewSubmitting}
-                className="py-3 px-6 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-black text-xs shadow-md shadow-brand-pink/20 transition flex items-center gap-2"
+                className="py-3 px-6 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-bold text-xs shadow-md shadow-brand-pink/20 transition flex items-center gap-2"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{reviewSubmitting ? 'Submitting...' : 'Post Customer Review'}</span>
@@ -593,7 +595,7 @@ export default function ProductDetailPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 sm:p-8 rounded-3xl bg-white border border-slate-100 shadow-sm">
             {/* Average Box */}
             <div className="flex flex-col items-center justify-center p-4 border-b md:border-b-0 md:border-r border-slate-100 text-center">
-              <span className="text-4xl sm:text-5xl font-black text-slate-900 font-display">
+              <span className="text-4xl sm:text-5xl font-bold text-slate-900 font-display">
                 {averageRating}
               </span>
               <div className="flex items-center text-amber-400 my-2">
@@ -674,14 +676,14 @@ export default function ProductDetailPage() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-pink to-brand-blue text-white font-black text-xs flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-pink to-brand-blue text-white font-bold text-xs flex items-center justify-center">
                       {rev.userName?.charAt(0).toUpperCase() || 'P'}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-slate-900">{rev.userName}</span>
+                        <span className="text-xs font-bold text-slate-900">{rev.userName}</span>
                         {rev.isVerifiedPurchase && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center gap-0.5">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-0.5">
                             <Check className="w-3 h-3 text-emerald-600" /> Verified Parent
                           </span>
                         )}
@@ -709,7 +711,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 {rev.title && (
-                  <h4 className="text-xs font-black text-slate-800">{rev.title}</h4>
+                  <h4 className="text-xs font-bold text-slate-800">{rev.title}</h4>
                 )}
 
                 <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>
@@ -730,8 +732,8 @@ export default function ProductDetailPage() {
       {relatedProducts.length > 0 && (
         <section className="pt-12 border-t border-slate-100">
           <div className="mb-6">
-            <span className="text-xs font-black text-brand-pink uppercase tracking-wider">You May Also Like</span>
-            <h2 className="text-2xl font-black text-slate-900 mt-1">Matching Kids Attire & Accessories</h2>
+            <span className="text-xs font-bold text-brand-pink uppercase tracking-wider">You May Also Like</span>
+            <h2 className="text-2xl font-bold text-slate-900 mt-1">Matching Kids Attire & Accessories</h2>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
@@ -752,7 +754,7 @@ export default function ProductDetailPage() {
             >
               ✕
             </button>
-            <h3 className="text-base font-black text-slate-800 mb-1">Yuva Attire Kids Size Guide</h3>
+            <h3 className="text-base font-bold text-slate-800 mb-1">Yuva Attire Kids Size Guide</h3>
             <p className="text-xs text-slate-400 mb-4">Standard measurements for comfortable fit</p>
 
             <div className="overflow-x-auto">

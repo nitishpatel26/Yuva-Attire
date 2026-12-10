@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { X, Trash2, ShoppingBag, Plus, Minus, Tag, Crown, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useVip } from '../../context/VipContext';
 
 export default function CartDrawer() {
+  const { vipPriceText, vipPeriod, vipDiscountPercent, vipDiscountRate } = useVip();
   const {
     cartItems,
     isCartOpen,
@@ -64,7 +66,7 @@ export default function CartDrawer() {
           <div className="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between bg-brand-cream/50">
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-brand-pink" />
-              <h2 className="text-base font-black text-slate-800">
+              <h2 className="text-base font-bold text-slate-800">
                 Shopping Bag ({totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'})
               </h2>
             </div>
@@ -106,16 +108,16 @@ export default function CartDrawer() {
                       <Crown className="w-4 h-4 fill-slate-900" />
                     </div>
                     <div>
-                      <p className="text-xs font-black text-amber-900">VIP Club Extra 15% OFF</p>
+                      <p className="text-xs font-bold text-amber-900">VIP Club Extra {vipDiscountPercent}% OFF</p>
                       <p className="text-[11px] text-amber-700">
-                        Join for ₹1,000/yr & save extra ₹{Math.round(subtotal * 0.15)} on this order!
+                        Join for {vipPriceText}/{vipPeriod} & save extra ₹{Math.round(subtotal * vipDiscountRate)} on this order!
                       </p>
                     </div>
                   </div>
                   <Link
                     to="/vip-club"
                     onClick={() => setIsCartOpen(false)}
-                    className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-[11px] shrink-0"
+                    className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] shrink-0"
                   >
                     Join
                   </Link>
@@ -149,7 +151,7 @@ export default function CartDrawer() {
 
                       <div className="flex items-center justify-between mt-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-slate-900">
+                          <span className="text-xs font-bold text-slate-900">
                             ₹{item.price.toLocaleString('en-IN')}
                           </span>
                           {item.originalPrice > item.price && (
@@ -193,7 +195,7 @@ export default function CartDrawer() {
                 {coupon ? (
                   <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-black text-emerald-800 font-mono">{coupon.code}</span>
+                      <span className="text-xs font-bold text-emerald-800 font-mono">{coupon.code}</span>
                       <p className="text-[11px] text-emerald-600">Saved ₹{coupon.discount} ({coupon.discountPercent}%)</p>
                     </div>
                     <button
@@ -256,7 +258,7 @@ export default function CartDrawer() {
                 {vipDiscount > 0 && (
                   <div className="flex justify-between text-amber-600 font-semibold">
                     <span className="flex items-center gap-1">
-                      <Crown className="w-3.5 h-3.5 fill-amber-500" /> VIP Member 15% OFF
+                      <Crown className="w-3.5 h-3.5 fill-amber-500" /> VIP Member {vipDiscountPercent}% OFF
                     </span>
                     <span>-₹{vipDiscount.toLocaleString('en-IN')}</span>
                   </div>
@@ -267,7 +269,7 @@ export default function CartDrawer() {
                   <span>{shippingFee === 0 ? <span className="text-emerald-600 font-bold">FREE</span> : `₹${shippingFee}`}</span>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 flex justify-between text-sm font-black text-slate-900">
+                <div className="pt-2 border-t border-slate-100 flex justify-between text-sm font-bold text-slate-900">
                   <span>Total Amount</span>
                   <span className="text-base text-brand-pink">₹{totalAmount.toLocaleString('en-IN')}</span>
                 </div>

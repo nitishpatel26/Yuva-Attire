@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
   ShieldCheck, CreditCard, Truck, CheckCircle2, Lock, 
@@ -7,19 +7,62 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import RazorpayModal from '../components/common/RazorpayModal';
+import { useVip } from '../context/VipContext';
 
 export default function CheckoutPage() {
+  const { vipDiscountPercent } = useVip();
   const navigate = useNavigate();
   const { cartItems, subtotal, coupon, couponDiscount, vipDiscount, shippingFee, totalAmount, clearCart } = useCart();
-  const { user, isAuthenticated, isVip } = useAuth();
+  const { user, isAuthenticated, isVip, saveAddress } = useAuth();
+
+  const savedAddresses = user?.addresses || [];
+  const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
 
   const [name, setName] = useState(user?.name || 'Riya Sharma');
   const [email, setEmail] = useState(user?.email || 'riya@example.com');
   const [phone, setPhone] = useState(user?.phone || '+91 9123456789');
-  const [street, setStreet] = useState(user?.addresses?.[0]?.street || 'Flat 402, Sunshine Heights, Indiranagar');
-  const [city, setCity] = useState(user?.addresses?.[0]?.city || 'Bengaluru');
-  const [state, setState] = useState(user?.addresses?.[0]?.state || 'Karnataka');
-  const [pincode, setPincode] = useState(user?.addresses?.[0]?.pincode || '560038');
+  const [street, setStreet] = useState(defaultAddress?.street || '');
+  const [city, setCity] = useState(defaultAddress?.city || '');
+  const [state, setState] = useState(defaultAddress?.state || '');
+  const [pincode, setPincode] = useState(defaultAddress?.pincode || '');
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddress?.id || 'new');
+  const [saveThisAddress, setSaveThisAddress] = useState(true);
+
+  // Saved addresses can arrive after the page opens (user is still loading) - fill the form once
+  useEffect(() => {
+    if (defaultAddress && !street && !city && !pincode) {
+      applySavedAddress(defaultAddress);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const applySavedAddress = (addr) => {
+    setSelectedAddressId(addr.id);
+    setName(addr.name || user?.name || '');
+    setPhone(addr.phone || user?.phone || '');
+    setStreet(addr.street || '');
+    setCity(addr.city || '');
+    setState(addr.state || '');
+    setPincode(addr.pincode || '');
+  };
+
+  const startNewAddress = () => {
+    setSelectedAddressId('new');
+    setStreet('');
+    setCity('');
+    setState('');
+    setPincode('');
+  };
+
+  // Remember a newly typed address for next time (only when signed in and it isn't already saved)
+  const rememberAddress = async () => {
+    if (!isAuthenticated || !saveThisAddress || selectedAddressId !== 'new') return;
+    try {
+      await saveAddress({ name, phone, street, city, state, pincode, isDefault: savedAddresses.length === 0 });
+    } catch (e) {
+      // Saving the address is a convenience - never block a placed order
+    }
+  };
 
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'cod'
   const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
@@ -79,6 +122,7 @@ export default function CheckoutPage() {
         setLoading(false);
 
         if (data.success && data.order) {
+          await rememberAddress();
           clearCart();
           navigate(`/order-success/${data.order.id}`);
         } else {
@@ -121,6 +165,7 @@ export default function CheckoutPage() {
       setLoading(false);
 
       if (data.success && data.order) {
+        await rememberAddress();
         clearCart();
         navigate(`/order-success/${data.order.id}`);
       } else {
@@ -135,7 +180,7 @@ export default function CheckoutPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="mb-8">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Express Checkout</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Express Checkout</h1>
         <p className="text-xs text-slate-400 mt-1">100% Secure Payment Powered by Razorpay</p>
       </div>
 
@@ -153,8 +198,49 @@ export default function CheckoutPage() {
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <MapPin className="w-5 h-5 text-brand-pink" />
-              <h2 className="text-sm font-black text-slate-800">1. Delivery Address</h2>
+              <h2 className="text-sm font-bold text-slate-800">1. Delivery Address</h2>
             </div>
+
+            {/* Saved address picker */}
+            {isAuthenticated && savedAddresses.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">Deliver to a saved address</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedAddresses.map((addr) => (
+                    <button
+                      type="button"
+                      key={addr.id}
+                      onClick={() => applySavedAddress(addr)}
+                      className={`text-left p-3 rounded-2xl border text-xs space-y-0.5 transition ${
+                        selectedAddressId === addr.id
+                          ? 'border-brand-pink bg-brand-pink/5 ring-1 ring-brand-pink'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-800">{addr.name}</span>
+                        {addr.isDefault && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-brand-pink/10 text-brand-pink text-[10px] font-bold">Default</span>
+                        )}
+                      </span>
+                      <span className="block text-slate-600">{addr.street}</span>
+                      <span className="block text-slate-500">{addr.city}, {addr.state} - {addr.pincode}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={startNewAddress}
+                    className={`p-3 rounded-2xl border border-dashed text-xs font-bold transition ${
+                      selectedAddressId === 'new'
+                        ? 'border-brand-pink text-brand-pink bg-brand-pink/5'
+                        : 'border-slate-300 text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    + Use a new address
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -236,13 +322,25 @@ export default function CheckoutPage() {
                 />
               </div>
             </div>
+
+            {isAuthenticated && selectedAddressId === 'new' && (
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveThisAddress}
+                  onChange={(e) => setSaveThisAddress(e.target.checked)}
+                  className="w-4 h-4 accent-brand-pink"
+                />
+                Save this address for next time
+              </label>
+            )}
           </div>
 
           {/* Payment Method Selection */}
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <CreditCard className="w-5 h-5 text-brand-pink" />
-              <h2 className="text-sm font-black text-slate-800">2. Select Payment Method</h2>
+              <h2 className="text-sm font-bold text-slate-800">2. Select Payment Method</h2>
             </div>
 
             <div className="space-y-3">
@@ -265,7 +363,7 @@ export default function CheckoutPage() {
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-slate-900">Razorpay Online Payment</span>
+                      <span className="text-xs font-bold text-slate-900">Razorpay Online Payment</span>
                       <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold">
                         Cards • UPI • GPay • Netbanking
                       </span>
@@ -294,7 +392,7 @@ export default function CheckoutPage() {
                     className="accent-brand-pink"
                   />
                   <div>
-                    <span className="text-xs font-black text-slate-900">Cash on Delivery (COD)</span>
+                    <span className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">Pay in cash or UPI at the time of doorstep delivery</p>
                   </div>
                 </div>
@@ -307,7 +405,7 @@ export default function CheckoutPage() {
         {/* Right 1 Col: Order Summary & Place Button */}
         <div className="space-y-6">
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
-            <h2 className="text-sm font-black text-slate-800 pb-3 border-b border-slate-100">
+            <h2 className="text-sm font-bold text-slate-800 pb-3 border-b border-slate-100">
               Order Summary ({cartItems.length} items)
             </h2>
 
@@ -320,7 +418,7 @@ export default function CheckoutPage() {
                     <p className="font-bold text-slate-800 truncate">{item.title}</p>
                     <p className="text-[11px] text-slate-400">Qty: {item.quantity} • Size: {item.size}</p>
                   </div>
-                  <span className="font-black text-slate-800">₹{item.subtotal.toLocaleString('en-IN')}</span>
+                  <span className="font-bold text-slate-800">₹{item.subtotal.toLocaleString('en-IN')}</span>
                 </div>
               ))}
             </div>
@@ -342,7 +440,7 @@ export default function CheckoutPage() {
               {vipDiscount > 0 && (
                 <div className="flex justify-between text-amber-600 font-bold">
                   <span className="flex items-center gap-1">
-                    <Crown className="w-3.5 h-3.5 fill-amber-500" /> VIP Member 15% OFF
+                    <Crown className="w-3.5 h-3.5 fill-amber-500" /> VIP Member {vipDiscountPercent}% OFF
                   </span>
                   <span>-₹{vipDiscount.toLocaleString('en-IN')}</span>
                 </div>
@@ -353,7 +451,7 @@ export default function CheckoutPage() {
                 <span>{shippingFee === 0 ? <span className="text-emerald-600 font-bold">FREE</span> : `₹${shippingFee}`}</span>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex justify-between text-base font-black text-slate-900">
+              <div className="pt-3 border-t border-slate-100 flex justify-between text-base font-bold text-slate-900">
                 <span>Total Payable</span>
                 <span className="text-brand-pink text-lg">₹{totalAmount.toLocaleString('en-IN')}</span>
               </div>
@@ -362,7 +460,7 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-brand-pink to-brand-coral hover:from-brand-coral hover:to-brand-pink text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-pink/25 transition disabled:opacity-50"
+              className="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-brand-pink to-brand-coral hover:from-brand-coral hover:to-brand-pink text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-pink/25 transition disabled:opacity-50"
             >
               {loading ? (
                 'Processing Order...'

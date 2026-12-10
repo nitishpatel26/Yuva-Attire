@@ -8,11 +8,15 @@ import Logo from './Logo';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useMenu } from '../../context/MenuContext';
+import { useVip } from '../../context/VipContext';
 
 export default function Header({ onOpenAuth }) {
   const { user, isAuthenticated, isAdmin, isVip, logout } = useAuth();
   const { totalItemsCount, setIsCartOpen } = useCart();
   const { wishlistCount } = useWishlist();
+  const { menuItems } = useMenu();
+  const { vipPriceText, vipPeriod, vipDiscountPercent } = useVip();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -68,23 +72,28 @@ export default function Header({ onOpenAuth }) {
     }
   };
 
-  const categories = [
-    { name: 'Boys', path: '/shop?gender=boys', icon: '👦' },
-    { name: 'Girls', path: '/shop?gender=girls', icon: '👧' },
-    { name: 'Baby & Toddlers', path: '/shop?gender=infants', icon: '👶' },
-    { name: 'Footwear', path: '/shop?category=shoes', icon: '👟' },
-    { name: 'Toys & Games', path: '/shop?category=toys', icon: '🧸' },
-    { name: 'Accessories', path: '/shop?category=accessories', icon: '🎒' },
-    { name: 'Party Wear', path: '/shop?subCategory=party-wear', icon: '👑', highlight: true },
-    { name: 'Sale & Offers', path: '/shop?sort=discount', icon: '🔥', sale: true }
-  ];
+  // Header menu is managed from Admin → Menu & Categories
+  const categories = menuItems.map((item) => ({
+    name: item.name,
+    path: item.path,
+    icon: item.icon,
+    highlight: item.style === 'highlight',
+    sale: item.style === 'sale'
+  }));
 
-  const agePills = [
-    { label: '0-24 Months', value: '0-24M' },
-    { label: '2-4 Years', value: '2-4Y' },
-    { label: '4-8 Years', value: '4-8Y' },
-    { label: '8-12 Years', value: '8-12Y' }
-  ];
+  // Only one category is active at a time: prefer an exact URL match, else the first partial match
+  const activeCategoryPath = (() => {
+    const current = new URLSearchParams(location.search);
+    const matches = categories.filter((cat) => {
+      const [catPath, catQuery] = cat.path.split('?');
+      if (location.pathname !== catPath) return false;
+      return [...new URLSearchParams(catQuery)].every(([key, value]) => current.get(key) === value);
+    });
+    const exact = matches.find((cat) => [...current.keys()].length === [...new URLSearchParams(cat.path.split('?')[1]).keys()].length);
+    return (exact || matches[0])?.path;
+  })();
+
+  const isCategoryActive = (path) => path === activeCategoryPath;
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100">
@@ -96,23 +105,17 @@ export default function Header({ onOpenAuth }) {
         </div>
 
         <div className="mx-auto flex items-center gap-3">
-          <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border border-white/30">
+          <span className="bg-white/20 backdrop-blur-sm px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/30">
             VIP OFFER
           </span>
           <Link to="/vip-club" className="underline decoration-yellow-300 font-extrabold hover:text-yellow-200 transition">
-            Join VIP Club for ₹1,000/yr: Get Flat Extra 15% OFF + Free Shipping
+            Join VIP Club for {vipPriceText}/{vipPeriod}: Get Flat Extra {vipDiscountPercent}% OFF + Free Shipping
           </Link>
-        </div>
-
-        <div className="hidden md:flex items-center gap-2">
-          <span className="text-[11px] bg-black/20 px-2 py-0.5 rounded-md font-mono">
-            CODE: <span className="text-yellow-300 font-bold">WELCOME10</span>
-          </span>
-        </div>
+        </div> 
       </div>
 
       {/* Main Header Row */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1">
         <div className="flex items-center justify-between gap-4">
           {/* Logo & Mobile Menu Toggle */}
           <div className="flex items-center gap-3">
@@ -123,20 +126,6 @@ export default function Header({ onOpenAuth }) {
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
             <Logo size="md" />
-          </div>
-
-          {/* Quick Age Selectors */}
-          <div className="hidden xl:flex items-center gap-1.5 bg-slate-50 p-1 rounded-2xl border border-slate-200/70">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Age:</span>
-            {agePills.map((age) => (
-              <button
-                key={age.value}
-                onClick={() => navigate(`/shop?ageGroup=${age.value}`)}
-                className="px-2.5 py-1 text-xs font-bold rounded-xl text-slate-600 hover:text-brand-pink hover:bg-white transition shadow-sm"
-              >
-                {age.label}
-              </button>
-            ))}
           </div>
 
           {/* Search Bar with Live Suggestions */}
@@ -185,7 +174,7 @@ export default function Header({ onOpenAuth }) {
                         <p className="text-[11px] text-slate-400 capitalize">{item.category} • {item.ageGroup}</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-xs font-black text-brand-pink">
+                        <span className="text-xs font-bold text-brand-pink">
                           ₹{item.discountPrice || item.price}
                         </span>
                       </div>
@@ -209,7 +198,7 @@ export default function Header({ onOpenAuth }) {
             {/* VIP Club Membership Badge Link */}
             <Link
               to="/vip-club"
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-black transition border shadow-sm ${
+              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold transition border shadow-sm ${
                 isVip
                   ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 border-amber-300 shadow-amber-200'
                   : 'bg-brand-cream text-brand-purple border-brand-purple/20 hover:bg-brand-purple hover:text-white'
@@ -227,7 +216,7 @@ export default function Header({ onOpenAuth }) {
             >
               <Heart className="w-5 h-5" />
               {wishlistCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-pink text-white text-[10px] font-black flex items-center justify-center shadow-md animate-bounce">
+                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-pink text-white text-[10px] font-bold flex items-center justify-center shadow-md animate-bounce">
                   {wishlistCount}
                 </span>
               )}
@@ -242,7 +231,7 @@ export default function Header({ onOpenAuth }) {
               <ShoppingBag className="w-5 h-5" />
               <span className="hidden md:inline font-bold text-xs">Cart</span>
               {totalItemsCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-white text-brand-pink text-[11px] font-black flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-white text-brand-pink text-[11px] font-bold flex items-center justify-center">
                   {totalItemsCount}
                 </span>
               )}
@@ -256,7 +245,7 @@ export default function Header({ onOpenAuth }) {
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                     className="flex items-center gap-2 p-1.5 pl-2.5 rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100 transition"
                   >
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-pink to-brand-blue text-white text-xs font-black flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-pink to-brand-blue text-white text-xs font-bold flex items-center justify-center">
                       {user.name?.charAt(0).toUpperCase()}
                     </div>
                     <span className="hidden sm:inline text-xs font-bold text-slate-700 max-w-[80px] truncate">
@@ -271,8 +260,8 @@ export default function Header({ onOpenAuth }) {
                         <p className="text-xs font-bold text-slate-800">{user.name}</p>
                         <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
                         {isVip && (
-                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                            <Crown className="w-3 h-3 fill-amber-700" /> VIP Member (15% OFF)
+                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            <Crown className="w-3 h-3 fill-amber-700" /> VIP Member ({vipDiscountPercent}% OFF)
                           </span>
                         )}
                       </div>
@@ -346,8 +335,10 @@ export default function Header({ onOpenAuth }) {
                 <Link
                   to={cat.path}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
-                    cat.sale
-                      ? 'text-rose-600 bg-rose-50 hover:bg-rose-100 font-black animate-pulse'
+                    isCategoryActive(cat.path)
+                      ? 'bg-[#ff4081] text-white hover:text-white'
+                      : cat.sale
+                      ? 'text-rose-600 bg-rose-50 hover:bg-rose-100 font-bold animate-pulse'
                       : cat.highlight
                       ? 'text-brand-purple bg-brand-purple/10 hover:bg-brand-purple hover:text-white'
                       : 'text-slate-600 hover:text-brand-pink hover:bg-slate-50'
@@ -398,7 +389,11 @@ export default function Header({ onOpenAuth }) {
                     key={cat.name}
                     to={cat.path}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center gap-2.5 p-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-brand-cream"
+                    className={`flex items-center gap-2.5 p-2 rounded-xl text-xs font-bold ${
+                      isCategoryActive(cat.path)
+                        ? 'bg-[#ff4081] text-white'
+                        : 'text-slate-700 hover:bg-brand-cream'
+                    }`}
                   >
                     <span>{cat.icon}</span>
                     <span>{cat.name}</span>
@@ -408,10 +403,10 @@ export default function Header({ onOpenAuth }) {
 
               {/* VIP Link */}
               <div className="mt-4 p-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow-md">
-                <div className="flex items-center gap-2 font-black text-xs">
+                <div className="flex items-center gap-2 font-bold text-xs">
                   <Crown className="w-4 h-4" /> Yuva Attire VIP Club
                 </div>
-                <p className="text-[11px] font-semibold mt-1">Get flat 15% OFF on every order for ₹1,000/yr.</p>
+                <p className="text-[11px] font-semibold mt-1">Get flat {vipDiscountPercent}% OFF on every order for {vipPriceText}/{vipPeriod}.</p>
                 <Link
                   to="/vip-club"
                   onClick={() => setIsMobileMenuOpen(false)}

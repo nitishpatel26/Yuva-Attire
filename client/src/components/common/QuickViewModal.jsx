@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { X, Star, Heart, ShoppingBag, Crown, ShieldCheck, Check } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useVip } from '../../context/VipContext';
 
 export default function QuickViewModal({ product, onClose }) {
+  const { vipDiscountRate } = useVip();
   if (!product) return null;
 
   const { addToCart } = useCart();
@@ -21,7 +23,7 @@ export default function QuickViewModal({ product, onClose }) {
   const discountPercentage = originalPrice > price
     ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : (product.discountPercentage || 0);
-  const vipPrice = Math.round(price * 0.85);
+  const vipPrice = Math.round(price * (1 - vipDiscountRate));
   const wishlisted = isWishlisted(product.id);
 
   const handleAddToCart = () => {
@@ -78,7 +80,7 @@ export default function QuickViewModal({ product, onClose }) {
                 <span>{product.gender}</span> • <span>{product.category}</span> • <span className="text-brand-pink">{product.ageGroup}</span>
               </div>
 
-              <h2 className="text-lg font-black text-slate-900 leading-snug">{product.title}</h2>
+              <h2 className="text-lg font-bold text-slate-900 leading-snug">{product.title}</h2>
 
               {/* Rating - Only shown if there are actual customer reviews */}
               {product.reviewsCount > 0 && product.rating ? (
@@ -93,12 +95,12 @@ export default function QuickViewModal({ product, onClose }) {
 
               {/* Price */}
               <div className="flex items-baseline gap-3 my-4">
-                <span className="text-2xl font-black text-slate-900">₹{price.toLocaleString('en-IN')}</span>
+                <span className="text-2xl font-bold text-slate-900">₹{price.toLocaleString('en-IN')}</span>
                 {originalPrice > price && (
                   <span className="text-sm text-slate-400 line-through">₹{originalPrice.toLocaleString('en-IN')}</span>
                 )}
                 {discountPercentage > 0 && (
-                  <span className="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-black">
+                  <span className="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">
                     {discountPercentage}% OFF
                   </span>
                 )}
@@ -110,7 +112,7 @@ export default function QuickViewModal({ product, onClose }) {
                   <Crown className="w-4 h-4 text-amber-600 fill-amber-600" />
                   <span>VIP Members Pay:</span>
                 </span>
-                <span className="font-black text-amber-800 text-sm">₹{vipPrice.toLocaleString('en-IN')}</span>
+                <span className="font-bold text-amber-800 text-sm">₹{vipPrice.toLocaleString('en-IN')}</span>
               </div>
 
               {/* Size Selector */}

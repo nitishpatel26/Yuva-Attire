@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
+import { useVip } from './VipContext';
 
 const CartContext = createContext();
 
 export function CartProvider({ children }) {
   const { isVip } = useAuth();
+  const { vipDiscountRate } = useVip();
   const [cartItems, setCartItems] = useState(() => {
     try {
       const saved = localStorage.getItem('yuva_cart');
@@ -143,8 +145,8 @@ export function CartProvider({ children }) {
   const couponDiscount = coupon ? coupon.discount : 0;
   const subtotalAfterCoupon = Math.max(0, subtotal - couponDiscount);
 
-  // VIP Club Members get extra 15% discount
-  const vipDiscount = isVip ? Math.round(subtotalAfterCoupon * 0.15) : 0;
+  // VIP Club Members get the extra discount configured in Admin → VIP Club Settings
+  const vipDiscount = isVip ? Math.round(subtotalAfterCoupon * vipDiscountRate) : 0;
 
   // Shipping is free if VIP or subtotal >= 999, else 99
   const shippingFee = cartItems.length === 0 ? 0 : (isVip || subtotal >= 999 ? 0 : 99);

@@ -4,8 +4,10 @@ import { Heart, Star, ShoppingBag, Eye, Crown, Sparkles, Check } from 'lucide-re
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useVip } from '../../context/VipContext';
 
 export default function ProductCard({ product, onQuickView }) {
+  const { vipDiscountRate } = useVip();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const { addToCart } = useCart();
   const { isVip } = useAuth();
@@ -14,7 +16,7 @@ export default function ProductCard({ product, onQuickView }) {
 
   const wishlisted = isWishlisted(product.id);
   const price = product.discountPrice || product.price;
-  const vipPrice = Math.round(price * 0.85); // 15% off for VIPs
+  const vipPrice = Math.round(price * (1 - vipDiscountRate)); // VIP discount from Admin → VIP Club Settings
 
   const handleAddToCart = (e) => {
     e.preventDefault();
@@ -48,7 +50,7 @@ export default function ProductCard({ product, onQuickView }) {
         {/* Top Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
           {product.discountPercentage > 0 && (
-            <span className="px-2.5 py-1 rounded-xl bg-brand-pink text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+            <span className="px-2.5 py-1 rounded-xl bg-brand-pink text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
               {product.discountPercentage}% OFF
             </span>
           )}
@@ -58,7 +60,7 @@ export default function ProductCard({ product, onQuickView }) {
             </span>
           )}
           {product.isSoldOut || product.totalStock === 0 ? (
-            <span className="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+            <span className="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
               SOLD OUT
             </span>
           ) : product.totalStock <= 5 ? (
@@ -127,7 +129,7 @@ export default function ProductCard({ product, onQuickView }) {
         {/* Pricing & Add to Cart Action */}
         <div className="mt-3 pt-3 border-t border-slate-50">
           <div className="flex items-baseline gap-2 mb-2">
-            <span className="text-base font-black text-slate-900">
+            <span className="text-base font-bold text-slate-900">
               ₹{price.toLocaleString('en-IN')}
             </span>
             {product.discountPrice && product.discountPrice < product.price && (
@@ -143,7 +145,7 @@ export default function ProductCard({ product, onQuickView }) {
               <Crown className="w-3 h-3 text-amber-600 fill-amber-600" />
               <span>VIP Club Price:</span>
             </span>
-            <span className="font-black text-amber-700">₹{vipPrice.toLocaleString('en-IN')}</span>
+            <span className="font-bold text-amber-700">₹{vipPrice.toLocaleString('en-IN')}</span>
           </div>
 
           {/* Add to Cart Button */}

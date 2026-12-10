@@ -102,6 +102,34 @@ export function AuthProvider({ children }) {
     return { success: false, message: data.message };
   };
 
+  // Saved addresses (address book). Each returns { success, message, address? } and keeps `user` in sync.
+  const addressRequest = async (path, method, body) => {
+    if (!token) return { success: false, message: 'Please sign in to save addresses.' };
+    try {
+      const res = await fetch(`/api/auth/address${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      });
+      const data = await res.json();
+      if (data.success && data.user) setUser(data.user);
+      return data;
+    } catch (e) {
+      return { success: false, message: 'Could not save the address. Please try again.' };
+    }
+  };
+
+  // Adds a new address, or updates it when it already has an id
+  const saveAddress = (address) =>
+    address.id
+      ? addressRequest(`/${address.id}`, 'PUT', address)
+      : addressRequest('', 'POST', address);
+
+  const deleteAddress = (id) => addressRequest(`/${id}`, 'DELETE');
+
   const value = {
     user,
     token,
@@ -113,7 +141,9 @@ export function AuthProvider({ children }) {
     register,
     logout,
     refreshUser,
-    updateProfile
+    updateProfile,
+    saveAddress,
+    deleteAddress
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { CheckCircle2, Package, Truck, ArrowRight, ShieldCheck, Download, Home, ShoppingBag, Crown } from 'lucide-react';
+import { useVip } from '../context/VipContext';
 
 export default function OrderSuccessPage() {
   const { id } = useParams();
+  const { vipDiscountPercent } = useVip();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -45,10 +47,10 @@ export default function OrderSuccessPage() {
         <div className="w-20 h-20 rounded-3xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/15">
           <CheckCircle2 className="w-10 h-10" />
         </div>
-        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black uppercase tracking-wider">
+        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">
           Order Placed Successfully!
         </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
           Thank You for Shopping at Yuva Attire!
         </h1>
         <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -61,7 +63,7 @@ export default function OrderSuccessPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100 bg-slate-50 -mx-6 sm:-mx-8 -mt-6 sm:-mt-8 p-6 rounded-t-3xl">
           <div>
             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Order Reference</p>
-            <p className="text-lg font-black text-slate-900 font-mono">{order?.orderNumber || id}</p>
+            <p className="text-lg font-bold text-slate-900 font-mono">{order?.orderNumber || id}</p>
           </div>
 
           <div className="sm:text-right">
@@ -79,7 +81,7 @@ export default function OrderSuccessPage() {
               <Package className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-black text-slate-800">
+              <p className="text-xs font-bold text-slate-800">
                 Status: <span className="text-brand-pink">{order?.orderStatus || 'PLACED'}</span>
               </p>
               <p className="text-[11px] text-slate-500 font-mono">
@@ -87,7 +89,7 @@ export default function OrderSuccessPage() {
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-500 text-white text-[10px] font-black uppercase">
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold uppercase">
             {order?.paymentStatus || 'PAID'}
           </span>
         </div>
@@ -103,7 +105,7 @@ export default function OrderSuccessPage() {
                   <p className="text-xs font-bold text-slate-800 truncate">{item.title}</p>
                   <p className="text-[11px] text-slate-400">Size: {item.size} • Qty: {item.quantity}</p>
                 </div>
-                <span className="text-xs font-black text-slate-900">₹{item.subtotal?.toLocaleString('en-IN')}</span>
+                <span className="text-xs font-bold text-slate-900">₹{item.subtotal?.toLocaleString('en-IN')}</span>
               </div>
             ))}
           </div>
@@ -133,11 +135,11 @@ export default function OrderSuccessPage() {
             )}
             {order?.vipDiscount > 0 && (
               <div className="flex justify-between sm:justify-end sm:gap-4 text-amber-600 font-bold">
-                <span>VIP Member 15% OFF:</span>
+                <span>VIP Member {order?.vipDiscountPercent ?? vipDiscountPercent}% OFF:</span>
                 <span>-₹{order?.vipDiscount?.toLocaleString('en-IN')}</span>
               </div>
             )}
-            <div className="flex justify-between sm:justify-end sm:gap-4 text-sm font-black text-slate-900 pt-2 border-t border-slate-100">
+            <div className="flex justify-between sm:justify-end sm:gap-4 text-sm font-bold text-slate-900 pt-2 border-t border-slate-100">
               <span>Total Paid:</span>
               <span className="text-brand-pink">₹{order?.totalAmount?.toLocaleString('en-IN')}</span>
             </div>

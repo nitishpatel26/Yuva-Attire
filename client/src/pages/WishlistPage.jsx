@@ -20,7 +20,7 @@ export default function WishlistPage() {
         <div>
           <div className="flex items-center gap-2">
             <Heart className="w-6 h-6 text-rose-500 fill-rose-500" />
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">My Shortlisted Wishlist</h1>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Shortlisted Wishlist</h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
             {wishlistCount} {wishlistCount === 1 ? 'item' : 'items'} saved for your little stars
@@ -96,7 +96,7 @@ export default function WishlistPage() {
                     </h3>
                   </Link>
                   <div className="flex items-baseline gap-2 mt-2">
-                    <span className="text-sm font-black text-slate-900">
+                    <span className="text-sm font-bold text-slate-900">
                       ₹{(product.discountPrice || product.price).toLocaleString('en-IN')}
                     </span>
                     {product.discountPrice && (

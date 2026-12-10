@@ -130,7 +130,7 @@ async function seedDatabase() {
       discountPercent: 15,
       maxDiscount: 1500,
       minOrder: 999,
-      description: 'Exclusive 15% VIP shopping discount'
+      description: 'Exclusive Discount VIP shopping discount'
     }
   ];
 

@@ -1,7 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { requireAdmin } = require('../middleware/auth');
+const { getMenuConfig } = require('../menuConfig');
+const { getVipConfig } = require('../vipConfig');
 
 // Get Comprehensive Admin Dashboard Overview Stats
 router.get('/dashboard', requireAdmin, (req, res) => {
@@ -34,12 +37,10 @@ router.get('/dashboard', requireAdmin, (req, res) => {
   };
 
   // Category distribution
-  const categoryStats = {
-    clothing: products.filter((p) => p.category === 'clothing').length,
-    shoes: products.filter((p) => p.category === 'shoes').length,
-    toys: products.filter((p) => p.category === 'toys').length,
-    accessories: products.filter((p) => p.category === 'accessories').length
-  };
+  const categoryStats = {};
+  getMenuConfig().categories.forEach((c) => {
+    categoryStats[c.id] = products.filter((p) => p.category === c.id).length;
+  });
 
   // Recent 5 orders
   const recentOrders = [...orders]
@@ -241,6 +242,90 @@ router.get('/users', requireAdmin, (req, res) => {
   });
 });
 
+// ADMIN: Update a user's details and saved addresses (role, password and VIP are not changed here)
+router.put('/users/:id', requireAdmin, (req, res) => {
+  const user = db.findById('users', req.params.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+
+  const { name, email, phone, addresses } = req.body;
+  const updates = {};
+
+  if (name !== undefined) {
+    if (!String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Name cannot be empty.' });
+    }
+    updates.name = String(name).trim();
+  }
+
+  if (email !== undefined) {
+    const cleanEmail = String(email).toLowerCase().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+    if (cleanEmail !== user.email.toLowerCase()) {
+      // The admin login comes from ADMIN_EMAIL in the environment, so that email must stay in sync with it
+      if (user.role === 'admin') {
+        return res.status(400).json({ success: false, message: 'The admin email is set by ADMIN_EMAIL and cannot be changed here.' });
+      }
+      if (db.findOne('users', (u) => u.id !== user.id && u.email.toLowerCase() === cleanEmail)) {
+        return res.status(400).json({ success: false, message: 'Another account already uses this email.' });
+      }
+      updates.email = cleanEmail;
+    }
+  }
+
+  if (phone !== undefined) {
+    updates.phone = String(phone).trim();
+  }
+
+  if (addresses !== undefined) {
+    if (!Array.isArray(addresses)) {
+      return res.status(400).json({ success: false, message: 'Addresses must be a list.' });
+    }
+
+    const cleanAddresses = [];
+    for (const [i, a] of addresses.entries()) {
+      const label = `Address ${i + 1}`;
+      const street = String(a.street || '').trim();
+      const city = String(a.city || '').trim();
+      const state = String(a.state || '').trim();
+      const pincode = String(a.pincode || '').trim();
+
+      if (!street || !city || !state) {
+        return res.status(400).json({ success: false, message: `${label}: street, city and state are required.` });
+      }
+      if (!/^\d{6}$/.test(pincode)) {
+        return res.status(400).json({ success: false, message: `${label}: pincode must be 6 digits.` });
+      }
+
+      cleanAddresses.push({
+        id: a.id || `addr_${uuidv4().slice(0, 6)}`,
+        name: String(a.name || '').trim() || updates.name || user.name,
+        street,
+        city,
+        state,
+        pincode,
+        phone: String(a.phone || '').trim() || updates.phone || user.phone || '',
+        isDefault: Boolean(a.isDefault)
+      });
+    }
+
+    // Exactly one default address when any address exists
+    if (cleanAddresses.length > 0) {
+      const defaultIndex = Math.max(0, cleanAddresses.findIndex((a) => a.isDefault));
+      cleanAddresses.forEach((a, i) => { a.isDefault = i === defaultIndex; });
+    }
+    updates.addresses = cleanAddresses;
+  }
+
+  const updated = db.updateById('users', user.id, updates);
+  const { password: _, ...cleanUser } = updated;
+
+  res.json({ success: true, message: `${updated.name}'s details updated successfully`, user: cleanUser });
+});
+
 // ADMIN: Toggle / Grant or Revoke VIP status for any user
 router.patch('/users/:id/vip', requireAdmin, (req, res) => {
   const userId = req.params.id;
@@ -279,8 +364,7 @@ router.patch('/users/:id/vip', requireAdmin, (req, res) => {
         updatedAt: new Date().toISOString()
       });
     } else {
-      const { v4: uuidv4 } = require('uuid');
-      const vipConfig = db.get('vipConfig', { price: 1000, discountPercentage: 15 });
+      const vipConfig = getVipConfig();
       db.insert('vipMemberships', {
         id: `vip_${uuidv4().slice(0, 8)}`,
         userId: user.id,

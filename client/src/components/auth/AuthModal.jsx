@@ -11,23 +11,62 @@ export default function AuthModal({ isOpen, onClose }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
 
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isForgotMode, setIsForgotMode] = useState(false);
 
   if (!isOpen) return null;
 
   const handleSwitchTab = (loginMode) => {
     setIsLoginMode(loginMode);
+    setIsForgotMode(false);
     setError('');
+    setSuccess('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
 
-    if (isLoginMode) {
+    if (isForgotMode) {
+      if (phone.replace(/\D/g, '').length < 10) {
+        return setError('Please enter your registered 10-digit mobile number');
+      }
+      if (password.length < 6) {
+        return setError('Password must be at least 6 characters long');
+      }
+      if (password !== confirmPassword) {
+        return setError('Passwords do not match');
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, phone, password, confirmPassword })
+        });
+        const data = await res.json();
+        if (data.success) {
+          // Return to Sign In so the user can log in with the new password
+          setIsForgotMode(false);
+          setPassword('');
+          setConfirmPassword('');
+          setPhone('');
+          setSuccess(data.message);
+        } else {
+          setError(data.message || 'Could not reset password. Please try again.');
+        }
+      } catch {
+        setError('Could not reset password. Please try again.');
+      }
+      setLoading(false);
+    } else if (isLoginMode) {
       setLoading(true);
       const res = await login(email, password);
       setLoading(false);
@@ -65,13 +104,6 @@ export default function AuthModal({ isOpen, onClose }) {
     }
   };
 
-  // 1-Click Demo Parent Login
-  const handleFillDemo = () => {
-    setIsLoginMode(true);
-    setEmail('riya@example.com');
-    setPassword('password123');
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fadeIn">
       <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-100">
@@ -87,17 +119,22 @@ export default function AuthModal({ isOpen, onClose }) {
           <div className="flex justify-center mb-2">
             <Logo size="md" />
           </div>
-          <h3 className="text-base font-black text-slate-800">
-            {isLoginMode ? 'Welcome Back to Yuva Attire!' : 'Create Your Yuva Account'}
+          <h3 className="text-base font-bold text-slate-800">
+            {isForgotMode
+              ? 'Forgot Your Password?'
+              : isLoginMode ? 'Welcome Back to Yuva Attire!' : 'Create Your Yuva Account'}
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            {isLoginMode
+            {isForgotMode
+              ? 'Confirm your registered email & mobile number, then set a new password'
+              : isLoginMode
               ? 'Sign in to access your Wishlist, VIP club benefits & Order tracking'
               : 'Join to receive exclusive kids fashion drops & secure shopping'}
           </p>
         </div>
 
         {/* Tab Toggle */}
+        {!isForgotMode && (
         <div className="flex border-b border-slate-100 bg-slate-50">
           <button
             onClick={() => handleSwitchTab(true)}
@@ -120,6 +157,7 @@ export default function AuthModal({ isOpen, onClose }) {
             Create Account
           </button>
         </div>
+        )}
 
         {/* Form Body */}
         <div className="p-6 space-y-4">
@@ -130,9 +168,16 @@ export default function AuthModal({ isOpen, onClose }) {
             </div>
           )}
 
+          {success && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>{success}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-3">
             {/* Registration Fields */}
-            {!isLoginMode && (
+            {!isLoginMode && !isForgotMode && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Parent / Customer Name <span className="text-rose-500">*</span>
@@ -168,10 +213,10 @@ export default function AuthModal({ isOpen, onClose }) {
               </div>
             </div>
 
-            {!isLoginMode && (
+            {(!isLoginMode || isForgotMode) && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mobile Number <span className="text-rose-500">* (Required)</span>
+                  {isForgotMode ? 'Registered Mobile Number' : 'Mobile Number'} <span className="text-rose-500">{isForgotMode ? '*' : '* (Required)'}</span>
                 </label>
                 <div className="relative">
                   <div className="absolute left-3 top-2.5 flex items-center gap-1 text-slate-500 font-bold text-xs pointer-events-none">
@@ -192,9 +237,20 @@ export default function AuthModal({ isOpen, onClose }) {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Password <span className="text-rose-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-slate-700">
+                  {isForgotMode ? 'New Password' : 'Password'} <span className="text-rose-500">*</span>
+                </label>
+                {isLoginMode && !isForgotMode && (
+                  <button
+                    type="button"
+                    onClick={() => { setIsForgotMode(true); setPassword(''); setError(''); setSuccess(''); }}
+                    className="text-[11px] font-bold text-brand-pink hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
                 <input
@@ -209,27 +265,48 @@ export default function AuthModal({ isOpen, onClose }) {
               </div>
             </div>
 
+            {isForgotMode && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Confirm New Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-pink"
+                  />
+                </div>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-black text-xs shadow-md shadow-brand-pink/25 transition disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-bold text-xs shadow-md shadow-brand-pink/25 transition disabled:opacity-50"
             >
-              {loading ? 'Please wait...' : isLoginMode ? 'Sign In to Yuva Attire' : 'Create Account & Start Shopping'}
+              {loading
+                ? 'Please wait...'
+                : isForgotMode
+                ? 'Update Password'
+                : isLoginMode ? 'Sign In to Yuva Attire' : 'Create Account & Start Shopping'}
             </button>
-          </form>
 
-          {/* Quick Demo Login Helper */}
-          {isLoginMode && (
-            <div className="pt-3 border-t border-slate-100">
+            {isForgotMode && (
               <button
                 type="button"
-                onClick={handleFillDemo}
-                className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-brand-pink/10 hover:text-brand-pink text-slate-600 text-xs font-bold border border-slate-200 transition text-center flex items-center justify-center gap-2"
+                onClick={() => handleSwitchTab(true)}
+                className="w-full text-center text-xs font-bold text-slate-500 hover:text-slate-800"
               >
-                <span>⚡ 1-Click Demo Login (Parent Account)</span>
+                Back to Sign In
               </button>
-            </div>
-          )}
+            )}
+          </form>
         </div>
       </div>
     </div>

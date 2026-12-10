@@ -20,8 +20,12 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Quicksand', 'Outfit', 'system-ui', 'sans-serif'],
-        display: ['Outfit', 'Quicksand', 'sans-serif']
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Inter', 'system-ui', 'sans-serif']
+      },
+      fontWeight: {
+        // .font-bold is lightened from 900 to 700 across the whole site
+        black: '700'
       }
     },
   },

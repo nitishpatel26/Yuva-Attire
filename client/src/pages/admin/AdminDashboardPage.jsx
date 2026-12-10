@@ -4,13 +4,20 @@ import {
   AlertTriangle, PlusCircle, Edit3, Trash2, CheckCircle2, XCircle, 
   Search, RefreshCw, Eye, ArrowUpRight, TrendingUp, ShieldCheck, 
   Lock, LogIn, ChevronDown, Filter, Sparkles, Layers, X, Plus, Minus, Tag, 
-  MessageSquare, Star, Check, ThumbsUp, UserCheck, ShieldAlert 
+  MessageSquare, Star, Check, ThumbsUp, UserCheck, ShieldAlert, ChevronsLeft, ChevronsRight, Image as ImageIcon
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../../components/common/Logo';
+import { useMenu } from '../../context/MenuContext';
+import { useVip } from '../../context/VipContext';
+import MenuCategoriesManager from './MenuCategoriesManager';
+import LogoManager from './LogoManager';
+import UserEditModal from './UserEditModal';
 
 export default function AdminDashboardPage() {
   const { user, isAuthenticated, isAdmin, login, logout } = useAuth();
+  const { categories: adminCategories, allCategories } = useMenu();
+  const { refreshVipConfig } = useVip();
 
   // Admin Login state if not logged in as admin
   const [adminEmail, setAdminEmail] = useState('');
@@ -20,6 +27,14 @@ export default function AdminDashboardPage() {
 
   // Active Admin View
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'products' | 'create_product' | 'inventory' | 'orders' | 'payments' | 'vip_members' | 'reviews'
+
+  // Admin sidebar: icon-only (collapsed) vs icon + text. Remembered between visits.
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    () => localStorage.getItem('yuva_admin_sidebar_collapsed') === 'true'
+  );
+  useEffect(() => {
+    localStorage.setItem('yuva_admin_sidebar_collapsed', String(isSidebarCollapsed));
+  }, [isSidebarCollapsed]);
 
   // Data states
   const [dashboardData, setDashboardData] = useState(null);
@@ -73,6 +88,7 @@ export default function AdminDashboardPage() {
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [userVipFilter, setUserVipFilter] = useState('ALL');
   const [userActionMessage, setUserActionMessage] = useState('');
+  const [editingUser, setEditingUser] = useState(null);
 
   // Product Filter & Search
   const [productSearch, setProductSearch] = useState('');
@@ -200,6 +216,7 @@ export default function AdminDashboardPage() {
       if (data.success) {
         setVipConfigSuccess('✅ VIP Club price, discount, duration & benefits updated successfully!');
         setVipConfigForm(data.vipConfig);
+        refreshVipConfig();
         setTimeout(() => setVipConfigSuccess(''), 4000);
       } else {
         setVipConfigError(data.message || 'Failed to update VIP configuration');
@@ -647,7 +664,7 @@ export default function AdminDashboardPage() {
             <div className="flex justify-center mb-3">
               <Logo size="lg" />
             </div>
-            <h1 className="text-xl font-black text-slate-900">Yuva Attire Store Manager</h1>
+            <h1 className="text-xl font-bold text-slate-900">Yuva Attire Store Manager</h1>
             <p className="text-xs text-slate-400">Sign in with administrator credentials to manage products, inventory & orders</p>
           </div>
 
@@ -685,7 +702,7 @@ export default function AdminDashboardPage() {
             <button
               type="submit"
               disabled={isLoggingIn}
-              className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-lg transition flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-lg transition flex items-center justify-center gap-2"
             >
               <LogIn className="w-4 h-4" />
               <span>{isLoggingIn ? 'Authenticating...' : 'Sign In as Admin'}</span>
@@ -703,11 +720,11 @@ export default function AdminDashboardPage() {
       {/* Top Admin Header Bar */}
       <div className="p-6 rounded-3xl bg-slate-900 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <Logo size="md" className="bg-white/10 p-1.5 rounded-2xl" />
+          <Logo size="sm" className="bg-white rounded-2xl p-1.5" />
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black">Yuva Attire Control Center</h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-brand-pink text-white text-[10px] font-black uppercase tracking-wider">
+              <h1 className="text-xl font-bold">Yuva Attire Control Center</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-brand-pink text-white text-[10px] font-bold uppercase tracking-wider">
                 ADMIN
               </span>
             </div>
@@ -733,8 +750,31 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Admin Navigation Tabs */}
-      <div className="flex border-b border-slate-200 overflow-x-auto gap-2">
+      {/* Sidebar menu (vertical) + tab content */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+      <nav
+        className={`w-full shrink-0 p-3 rounded-3xl bg-white border border-slate-100 shadow-sm flex gap-1 transition-all duration-200 ${
+          isSidebarCollapsed ? 'flex-row flex-wrap lg:flex-col lg:w-[72px]' : 'flex-col lg:w-60'
+        }`}
+      >
+        {/* Collapse / expand toggle */}
+        <button
+          type="button"
+          onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+          aria-label={isSidebarCollapsed ? 'Expand menu' : 'Collapse menu'}
+          className={`group relative px-3.5 py-2 rounded-2xl text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition flex items-center gap-2.5 ${
+            isSidebarCollapsed ? 'justify-center' : 'justify-between'
+          }`}
+        >
+          {!isSidebarCollapsed && <span className="text-[10px] font-bold uppercase tracking-wider">Menu</span>}
+          {isSidebarCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+          {isSidebarCollapsed && (
+            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition z-30 shadow-lg hidden lg:block">
+              Expand menu
+            </span>
+          )}
+        </button>
+
         {[
           { id: 'overview', label: 'Store Overview', icon: LayoutDashboard },
           { id: 'products', label: `Products (${productsList.length})`, icon: ShoppingBag },
@@ -743,6 +783,8 @@ export default function AdminDashboardPage() {
           { id: 'orders', label: `Orders (${ordersList.length})`, icon: Package },
           { id: 'coupons', label: `Coupons (${couponsList.length})`, icon: Tag, highlight: true },
           { id: 'reviews', label: `Reviews (${reviewsList.length})`, icon: MessageSquare },
+          { id: 'menu_categories', label: 'Menu & Categories', icon: Layers, highlight: true },
+          { id: 'logo_branding', label: 'Logo & Branding', icon: ImageIcon, highlight: true },
           { id: 'vip_config', label: 'VIP Club Settings', icon: Crown, highlight: true },
           { id: 'users', label: `Users & VIP (${usersList.length})`, icon: UserCheck },
           { id: 'payments', label: `Payments (${paymentsList.length})`, icon: CreditCard },
@@ -753,18 +795,28 @@ export default function AdminDashboardPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`pb-3 px-3 text-xs font-black flex items-center gap-2 whitespace-nowrap transition border-b-2 ${
+              aria-label={tab.label}
+              className={`group relative px-3.5 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2.5 text-left transition ${
+                isSidebarCollapsed ? 'justify-center lg:w-full' : 'w-full'
+              } ${
                 activeTab === tab.id
-                  ? 'border-brand-pink text-brand-pink'
-                  : 'border-transparent text-slate-500 hover:text-slate-900'
+                  ? 'bg-brand-pink text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
+              <Icon className="w-4 h-4 shrink-0" />
+              {!isSidebarCollapsed && <span>{tab.label}</span>}
+              {isSidebarCollapsed && (
+                <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition z-30 shadow-lg hidden lg:block">
+                  {tab.label}
+                </span>
+              )}
             </button>
           );
         })}
-      </div>
+      </nav>
+
+      <div className="flex-1 min-w-0 w-full space-y-8">
 
       {/* TAB 1: OVERVIEW & KPIS */}
       {activeTab === 'overview' && (
@@ -773,7 +825,7 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
             <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-2">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Revenue</span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">
+              <div className="text-2xl sm:text-3xl font-bold text-slate-900">
                 ₹{kpis.totalRevenue?.toLocaleString('en-IN') || 0}
               </div>
               <p className="text-[11px] text-emerald-600 font-bold">Orders + VIP Subscriptions</p>
@@ -781,19 +833,19 @@ export default function AdminDashboardPage() {
 
             <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-2">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Orders</span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">{kpis.totalOrders || 0}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-slate-900">{kpis.totalOrders || 0}</div>
               <p className="text-[11px] text-slate-500 font-bold">{kpis.paidOrders || 0} Paid via Razorpay/COD</p>
             </div>
 
             <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-2">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Products</span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">{kpis.totalProducts || 0}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-slate-900">{kpis.totalProducts || 0}</div>
               <p className="text-[11px] text-brand-pink font-bold">{kpis.soldOutCount || 0} Sold-out items</p>
             </div>
 
             <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-2">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Customer Reviews</span>
-              <div className="text-2xl sm:text-3xl font-black text-amber-500 flex items-center gap-1.5">
+              <div className="text-2xl sm:text-3xl font-bold text-amber-500 flex items-center gap-1.5">
                 <Star className="w-6 h-6 fill-amber-500" />
                 <span>{reviewsList.length}</span>
               </div>
@@ -804,7 +856,7 @@ export default function AdminDashboardPage() {
           {/* Sold Out & Low Stock Alerts */}
           {(dashboardData?.inventoryAlerts?.soldOutProducts?.length > 0 || dashboardData?.inventoryAlerts?.lowStockProducts?.length > 0) && (
             <div className="p-6 rounded-3xl bg-amber-50 border border-amber-200/80 space-y-4">
-              <div className="flex items-center gap-2 text-amber-900 font-black text-sm">
+              <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
                 <AlertTriangle className="w-5 h-5 text-amber-600" />
                 <span>Inventory & Sold-Out Alerts</span>
               </div>
@@ -858,7 +910,7 @@ export default function AdminDashboardPage() {
 
           {/* Recent Orders Preview */}
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-black text-slate-800">Recent Customer Orders</h3>
+            <h3 className="text-sm font-bold text-slate-800">Recent Customer Orders</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase">
@@ -879,7 +931,7 @@ export default function AdminDashboardPage() {
                       <td className="p-3">{ord.items?.length} items</td>
                       <td className="p-3 font-bold text-brand-pink">₹{ord.totalAmount}</td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-black uppercase">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold uppercase">
                           {ord.orderStatus}
                         </span>
                       </td>
@@ -916,10 +968,9 @@ export default function AdminDashboardPage() {
                 className="px-4 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold bg-white"
               >
                 <option value="all">All Categories</option>
-                <option value="clothing">Kids Clothing</option>
-                <option value="shoes">Footwear</option>
-                <option value="toys">Toys</option>
-                <option value="accessories">Accessories</option>
+                {allCategories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
               </select>
 
               <button
@@ -989,11 +1040,11 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="p-4">
                           {p.isSoldOut || p.totalStock === 0 ? (
-                            <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                            <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold uppercase">
                               SOLD OUT
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
                               {p.totalStock} in stock
                             </span>
                           )}
@@ -1045,7 +1096,7 @@ export default function AdminDashboardPage() {
                   <Edit3 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black">Edit Product: {editingProduct.title}</h3>
+                  <h3 className="text-base font-bold">Edit Product: {editingProduct.title}</h3>
                   <p className="text-xs text-slate-400 font-mono">SKU: {editingProduct.sku} • ID: {editingProduct.id}</p>
                 </div>
               </div>
@@ -1096,10 +1147,9 @@ export default function AdminDashboardPage() {
                       onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-white"
                     >
-                      <option value="clothing">Clothing</option>
-                      <option value="shoes">Shoes</option>
-                      <option value="toys">Toys</option>
-                      <option value="accessories">Accessories</option>
+                      {adminCategories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.label}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -1377,7 +1427,7 @@ export default function AdminDashboardPage() {
                 type="submit"
                 form="editProductForm"
                 disabled={isSavingEdit}
-                className="px-6 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-black text-xs shadow-md shadow-brand-pink/25 transition disabled:opacity-50"
+                className="px-6 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-bold text-xs shadow-md shadow-brand-pink/25 transition disabled:opacity-50"
               >
                 {isSavingEdit ? 'Saving Changes...' : 'Save & Update Product'}
               </button>
@@ -1390,7 +1440,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'create_product' && (
         <div className="max-w-3xl mx-auto bg-white rounded-3xl p-8 border border-slate-100 shadow-sm space-y-6 animate-fadeIn">
           <div className="pb-4 border-b border-slate-100">
-            <h2 className="text-lg font-black text-slate-900">Create New Kids Product Listing</h2>
+            <h2 className="text-lg font-bold text-slate-900">Create New Kids Product Listing</h2>
             <p className="text-xs text-slate-400 mt-0.5">List dresses, footwear, or toys with images, prices, sizes & stock</p>
           </div>
 
@@ -1427,10 +1477,9 @@ export default function AdminDashboardPage() {
                   onChange={(e) => setNewCategory(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 font-bold bg-white"
                 >
-                  <option value="clothing">Clothing</option>
-                  <option value="shoes">Shoes</option>
-                  <option value="toys">Toys</option>
-                  <option value="accessories">Accessories</option>
+                  {adminCategories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1624,7 +1673,7 @@ export default function AdminDashboardPage() {
 
             <button
               type="submit"
-              className="w-full py-4 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-black text-xs shadow-lg shadow-brand-pink/25 transition"
+              className="w-full py-4 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-bold text-xs shadow-lg shadow-brand-pink/25 transition"
             >
               Publish New Product Listing to Store
             </button>
@@ -1636,7 +1685,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'inventory' && (
         <div className="space-y-6 animate-fadeIn">
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
-            <h2 className="text-sm font-black text-slate-900">Real-Time Inventory & Sold-Out Manager</h2>
+            <h2 className="text-sm font-bold text-slate-900">Real-Time Inventory & Sold-Out Manager</h2>
             <p className="text-xs text-slate-400">
               When orders are placed, stock automatically deducts from inventory. If stock hits 0, it marks Sold Out automatically. You can also quickly edit details, add units or toggle Sold-Out status here.
             </p>
@@ -1649,7 +1698,7 @@ export default function AdminDashboardPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-slate-900 truncate">{p.title}</p>
                       <p className="text-[10px] text-slate-400 font-mono">SKU: {p.sku}</p>
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-black uppercase mt-1 ${
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase mt-1 ${
                         p.isSoldOut ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'
                       }`}>
                         {p.isSoldOut ? 'SOLD OUT' : `${p.totalStock} in stock`}
@@ -1706,7 +1755,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'orders' && (
         <div className="space-y-6 animate-fadeIn">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-800">All Customer Orders ({ordersList.length})</h2>
+            <h2 className="text-sm font-bold text-slate-800">All Customer Orders ({ordersList.length})</h2>
             <select
               value={orderStatusFilter}
               onChange={(e) => setOrderStatusFilter(e.target.value)}
@@ -1728,14 +1777,14 @@ export default function AdminDashboardPage() {
                 <div key={ord.id} className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div>
-                      <p className="text-sm font-black text-slate-900 font-mono">{ord.orderNumber}</p>
+                      <p className="text-sm font-bold text-slate-900 font-mono">{ord.orderNumber}</p>
                       <p className="text-xs text-slate-500">
                         Customer: <span className="font-bold text-slate-800">{ord.customerName}</span> ({ord.customerEmail}, {ord.customerPhone})
                       </p>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="text-sm font-black text-brand-pink">₹{ord.totalAmount}</span>
+                      <span className="text-sm font-bold text-brand-pink">₹{ord.totalAmount}</span>
                       <select
                         value={ord.orderStatus}
                         onChange={(e) => handleUpdateOrderStatus(ord.id, e.target.value)}
@@ -1850,7 +1899,7 @@ export default function AdminDashboardPage() {
                       {/* Status Badge & Actions */}
                       <div className="flex items-center gap-2">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
                             (rev.status || 'APPROVED') === 'APPROVED'
                               ? 'bg-emerald-100 text-emerald-800'
                               : (rev.status || 'APPROVED') === 'REJECTED'
@@ -1926,10 +1975,10 @@ export default function AdminDashboardPage() {
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-sm font-black text-slate-900">Razorpay Payment Transactions Log</h2>
+                <h2 className="text-sm font-bold text-slate-900">Razorpay Payment Transactions Log</h2>
                 <p className="text-xs text-slate-400">Track all gateway payment statuses, signatures, and transaction IDs</p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black">
+              <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">
                 {paymentsList.length} Transactions
               </span>
             </div>
@@ -1959,7 +2008,7 @@ export default function AdminDashboardPage() {
                         <p className="text-[10px] text-slate-400">{tx.customerEmail}</p>
                       </td>
                       <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                           tx.type === 'VIP_MEMBERSHIP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-800'
                         }`}>
                           {tx.type}
@@ -1968,7 +2017,7 @@ export default function AdminDashboardPage() {
                       <td className="p-3 font-bold text-brand-pink">₹{tx.amount}</td>
                       <td className="p-3 text-slate-500">{tx.method}</td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
                           {tx.status}
                         </span>
                       </td>
@@ -1986,7 +2035,7 @@ export default function AdminDashboardPage() {
       {activeTab === 'vip_members' && (
         <div className="space-y-6 animate-fadeIn">
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
-            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-500 fill-amber-500" />
               <span>Subscribed VIP Club Members ({vipMembersList.length})</span>
             </h2>
@@ -2015,7 +2064,7 @@ export default function AdminDashboardPage() {
                       <td className="p-3 font-mono text-[10px] text-slate-500">{m.razorpayPaymentId}</td>
                       <td className="p-3 text-slate-600">{new Date(m.endDate).toLocaleDateString()}</td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
                           {m.status}
                         </span>
                       </td>
@@ -2035,13 +2084,13 @@ export default function AdminDashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <Crown className="w-6 h-6 text-amber-500 fill-amber-500" />
-                <h2 className="text-lg font-black text-slate-900">VIP Club Membership Settings</h2>
+                <h2 className="text-lg font-bold text-slate-900">VIP Club Membership Settings</h2>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 Configure VIP Club price, extra discount percentage, duration, and customer benefits
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
               Dynamic Settings
             </span>
           </div>
@@ -2139,7 +2188,7 @@ export default function AdminDashboardPage() {
               <div className="space-y-2">
                 {(vipConfigForm.benefits || []).map((benefit, index) => (
                   <div key={index} className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold flex items-center justify-center shrink-0">
                       {index + 1}
                     </span>
                     <input
@@ -2182,7 +2231,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={handleAddBenefit}
-                  className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-black text-xs flex items-center gap-1.5 transition"
+                  className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs flex items-center gap-1.5 transition"
                 >
                   <Plus className="w-4 h-4" /> Add Perk
                 </button>
@@ -2204,7 +2253,7 @@ export default function AdminDashboardPage() {
               <button
                 type="submit"
                 disabled={isSavingVipConfig}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-lg shadow-slate-900/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-lg shadow-slate-900/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <Crown className="w-4 h-4 text-amber-400 fill-amber-400" />
                 <span>{isSavingVipConfig ? 'Saving...' : 'Save VIP Club Settings'}</span>
@@ -2220,12 +2269,12 @@ export default function AdminDashboardPage() {
           <div className="p-6 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-brand-purple" />
                   <span>Customer Accounts & VIP Access Control ({usersList.length})</span>
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Grant VIP membership to any customer with 1-click or revoke access
+                  Edit customer details & addresses, grant VIP membership or revoke access
                 </p>
               </div>
 
@@ -2267,10 +2316,11 @@ export default function AdminDashboardPage() {
                   <tr>
                     <th className="p-3 rounded-l-xl">User Name & Details</th>
                     <th className="p-3">Role</th>
+                    <th className="p-3">Address</th>
                     <th className="p-3">Orders / Spent</th>
                     <th className="p-3">VIP Status</th>
                     <th className="p-3">VIP Expiry</th>
-                    <th className="p-3 rounded-r-xl text-right">VIP Action</th>
+                    <th className="p-3 rounded-r-xl text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-semibold text-slate-700">
@@ -2302,7 +2352,7 @@ export default function AdminDashboardPage() {
 
                         <td className="p-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                               u.role === 'admin'
                                 ? 'bg-purple-100 text-purple-800'
                                 : 'bg-slate-100 text-slate-700'
@@ -2312,6 +2362,26 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
 
+                        <td className="p-3 max-w-[220px]">
+                          {u.addresses && u.addresses.length > 0 ? (
+                            <>
+                              <p className="text-[11px] text-slate-700 font-semibold leading-snug">
+                                {(u.addresses.find((a) => a.isDefault) || u.addresses[0]).street}
+                              </p>
+                              <p className="text-[10px] text-slate-400 font-normal">
+                                {(u.addresses.find((a) => a.isDefault) || u.addresses[0]).city},{' '}
+                                {(u.addresses.find((a) => a.isDefault) || u.addresses[0]).state} -{' '}
+                                {(u.addresses.find((a) => a.isDefault) || u.addresses[0]).pincode}
+                              </p>
+                              {u.addresses.length > 1 && (
+                                <p className="text-[10px] text-brand-pink font-bold">+{u.addresses.length - 1} more</p>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-300 font-normal">No address</span>
+                          )}
+                        </td>
+
                         <td className="p-3">
                           <p className="font-bold text-slate-900">{u.totalOrders || 0} Orders</p>
                           <p className="text-[10px] text-emerald-600 font-bold">₹{u.totalSpent || 0}</p>
@@ -2319,7 +2389,7 @@ export default function AdminDashboardPage() {
 
                         <td className="p-3">
                           {u.isVip ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase shadow-sm">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase shadow-sm">
                               <Crown className="w-3 h-3 fill-amber-500" /> VIP Active
                             </span>
                           ) : (
@@ -2338,6 +2408,13 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td className="p-3 text-right">
+                          <button
+                            onClick={() => setEditingUser(u)}
+                            className="mr-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition inline-flex items-center gap-1"
+                            title="Edit details & addresses"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" /> Edit
+                          </button>
                           {u.isVip ? (
                             <button
                               onClick={() => handleToggleUserVip(u.id, false)}
@@ -2349,7 +2426,7 @@ export default function AdminDashboardPage() {
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 onClick={() => handleToggleUserVip(u.id, true, 365)}
-                                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-black transition inline-flex items-center gap-1 shadow-sm"
+                                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-bold transition inline-flex items-center gap-1 shadow-sm"
                                 title="Grant 1 Year VIP membership"
                               >
                                 <Crown className="w-3.5 h-3.5 fill-slate-900" /> Make VIP (+1 Yr)
@@ -2373,13 +2450,32 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {editingUser && (
+        <UserEditModal
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onSaved={(message) => {
+            setEditingUser(null);
+            setUserActionMessage(message);
+            fetchAdminData();
+            setTimeout(() => setUserActionMessage(''), 4000);
+          }}
+        />
+      )}
+
+      {/* TAB: MENU & CATEGORIES */}
+      {activeTab === 'menu_categories' && <MenuCategoriesManager />}
+
+      {/* TAB: LOGO & BRANDING */}
+      {activeTab === 'logo_branding' && <LogoManager />}
+
       {/* TAB: COUPONS MANAGEMENT */}
       {activeTab === 'coupons' && (
         <div className="space-y-6 animate-fadeIn">
           {/* Header & Controls */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white border border-slate-100 shadow-sm">
             <div>
-              <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                 <Tag className="w-5 h-5 text-brand-pink" />
                 <span>Discount Coupons & Promo Codes</span>
               </h2>
@@ -2402,7 +2498,7 @@ export default function AdminDashboardPage() {
 
               <button
                 onClick={handleOpenCreateCouponModal}
-                className="px-4 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-black text-xs shadow-md shadow-brand-pink/20 transition flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white font-bold text-xs shadow-md shadow-brand-pink/20 transition flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Coupon</span>
@@ -2423,7 +2519,7 @@ export default function AdminDashboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase text-slate-400 tracking-wider">
                     <th className="p-4">Coupon Code</th>
                     <th className="p-4">Discount</th>
                     <th className="p-4">Min. Order</th>
@@ -2450,7 +2546,7 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td className="p-4">
-                          <span className="font-black text-slate-900 text-sm">
+                          <span className="font-bold text-slate-900 text-sm">
                             {c.discountPercent}% OFF
                           </span>
                         </td>
@@ -2481,11 +2577,11 @@ export default function AdminDashboardPage() {
 
                         <td className="p-4">
                           {c.isActive ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold uppercase">
                               <XCircle className="w-3 h-3 text-slate-400" /> Inactive
                             </span>
                           )}
@@ -2550,7 +2646,7 @@ export default function AdminDashboardPage() {
           <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 space-y-6 relative border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                   <Tag className="w-5 h-5 text-brand-pink" />
                   <span>{editingCoupon ? 'Edit Discount Coupon' : 'Create New Coupon'}</span>
                 </h3>
@@ -2585,7 +2681,7 @@ export default function AdminDashboardPage() {
                     placeholder="e.g. YUVA25"
                     value={couponForm.code}
                     onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
-                    className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-mono font-black text-slate-900 focus:outline-none focus:border-brand-pink"
+                    className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:border-brand-pink"
                   />
                 </div>
 
@@ -2684,7 +2780,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={isSavingCoupon}
-                  className="px-6 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white text-xs font-black shadow-md shadow-brand-pink/20 transition flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-2xl bg-brand-pink hover:bg-brand-coral text-white text-xs font-bold shadow-md shadow-brand-pink/20 transition flex items-center gap-2"
                 >
                   {isSavingCoupon ? 'Saving...' : editingCoupon ? 'Update Coupon' : 'Create Coupon'}
                 </button>
@@ -2693,6 +2789,8 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { requireAdmin, optionalAuth } = require('../middleware/auth');
+const { getMenuConfig } = require('../menuConfig');
 
 // Get all products with rich filtering, search, sorting & pagination for Infinite Scroll
 router.get('/', (req, res) => {
@@ -155,13 +156,10 @@ router.get('/', (req, res) => {
 router.get('/meta/categories', (req, res) => {
   const allProducts = db.find('products');
 
-  const categoryCounts = {
-    all: allProducts.length,
-    clothing: allProducts.filter((p) => p.category === 'clothing').length,
-    shoes: allProducts.filter((p) => p.category === 'shoes').length,
-    toys: allProducts.filter((p) => p.category === 'toys').length,
-    accessories: allProducts.filter((p) => p.category === 'accessories').length
-  };
+  const categoryCounts = { all: allProducts.length };
+  getMenuConfig().categories.forEach((c) => {
+    categoryCounts[c.id] = allProducts.filter((p) => p.category === c.id).length;
+  });
 
   const genderCounts = {
     boys: allProducts.filter((p) => p.gender === 'boys').length,
