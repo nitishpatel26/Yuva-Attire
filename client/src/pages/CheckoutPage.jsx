@@ -373,31 +373,6 @@ export default function CheckoutPage() {
                 </div>
                 <ShieldCheck className="w-5 h-5 text-blue-600" />
               </label>
-
-              {/* Cash on Delivery */}
-              <label
-                onClick={() => setPaymentMethod('cod')}
-                className={`p-4 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition ${
-                  paymentMethod === 'cod'
-                    ? 'border-brand-pink bg-brand-pink/5'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
-                    className="accent-brand-pink"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-900">Cash on Delivery (COD)</span>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Pay in cash or UPI at the time of doorstep delivery</p>
-                  </div>
-                </div>
-                <Truck className="w-5 h-5 text-slate-400" />
-              </label>
             </div>
           </div>
         </div>
