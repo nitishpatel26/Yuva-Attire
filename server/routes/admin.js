@@ -242,6 +242,68 @@ router.get('/users', requireAdmin, (req, res) => {
   });
 });
 
+// ADMIN: Verify if a customer is a valid VIP member by Name, Phone or Email combination
+router.post('/verify-vip', requireAdmin, (req, res) => {
+  const { name = '', phone = '', email = '' } = req.body;
+  const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
+  const cleanName = (name || '').trim().toLowerCase();
+  const cleanEmail = (email || '').trim().toLowerCase();
+
+  if (!cleanPhone && !cleanName && !cleanEmail) {
+    return res.status(400).json({ success: false, message: 'Please provide customer name or mobile number' });
+  }
+
+  const allUsers = db.find('users');
+  const matchedUser = allUsers.find((u) => {
+    const uPhone = (u.phone || u.addresses?.find((a) => a.phone)?.phone || '').replace(/[^0-9]/g, '');
+    const uName = (u.name || '').trim().toLowerCase();
+    const uEmail = (u.email || '').trim().toLowerCase();
+
+    const phoneMatches = cleanPhone.length >= 7 && (uPhone.includes(cleanPhone) || cleanPhone.includes(uPhone));
+    const nameMatches = cleanName.length >= 2 && (uName.includes(cleanName) || cleanName.includes(uName));
+    const emailMatches = cleanEmail.length >= 4 && uEmail === cleanEmail;
+
+    if (cleanPhone && cleanName) {
+      return phoneMatches || (nameMatches && u.isVip);
+    }
+    if (cleanPhone) return phoneMatches;
+    if (cleanName) return nameMatches;
+    if (cleanEmail) return emailMatches;
+    return false;
+  });
+
+  if (matchedUser) {
+    let isValidVip = Boolean(matchedUser.isVip);
+    if (matchedUser.isVip && matchedUser.vipExpiry && new Date(matchedUser.vipExpiry) < new Date()) {
+      isValidVip = false;
+    }
+
+    return res.json({
+      success: true,
+      found: true,
+      isVip: isValidVip,
+      user: {
+        id: matchedUser.id,
+        name: matchedUser.name,
+        phone: matchedUser.phone || '',
+        email: matchedUser.email || '',
+        isVip: isValidVip,
+        vipExpiry: matchedUser.vipExpiry
+      },
+      message: isValidVip
+        ? `Verified VIP Member: ${matchedUser.name} (${matchedUser.vipExpiry ? `Valid till ${new Date(matchedUser.vipExpiry).toLocaleDateString()}` : 'Active'})`
+        : `Customer ${matchedUser.name} found, but VIP membership is inactive.`
+    });
+  }
+
+  res.json({
+    success: true,
+    found: false,
+    isVip: false,
+    message: 'No registered VIP member found for this Name/Mobile combination.'
+  });
+});
+
 // ADMIN: Update a user's details and saved addresses (role, password and VIP are not changed here)
 router.put('/users/:id', requireAdmin, (req, res) => {
   const user = db.findById('users', req.params.id);
@@ -400,6 +462,139 @@ router.patch('/users/:id/vip', requireAdmin, (req, res) => {
       ? `VIP status successfully granted to ${user.name} until ${new Date(newVipExpiry).toLocaleDateString()}`
       : `VIP status revoked for ${user.name}`,
     user: cleanUser
+  });
+});
+
+// ADMIN: POS / Barcode In-Store Bill Generation & Order Completion
+router.post('/pos-order', requireAdmin, (req, res) => {
+  const {
+    items,
+    customerName = 'Walk-in Customer',
+    customerPhone = '',
+    customerEmail = '',
+    paymentMethod = 'Cash',
+    discountAmount = 0,
+    taxPercent = 0,
+    isVip = false,
+    vipDiscountAmount = 0,
+    vipDiscountPercent = 0,
+    notes = ''
+  } = req.body;
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ success: false, message: 'At least one item is required to generate bill' });
+  }
+
+  let subtotal = 0;
+  const processedItems = [];
+
+  for (const item of items) {
+    const product = db.findById('products', item.productId);
+    if (!product) {
+      return res.status(400).json({ success: false, message: `Product not found (ID: ${item.productId})` });
+    }
+
+    const qty = Math.max(1, Number(item.quantity) || 1);
+    const unitPrice = item.price !== undefined ? Number(item.price) : (product.discountPrice || product.price);
+    const itemTotal = unitPrice * qty;
+    subtotal += itemTotal;
+
+    // Deduct stock for the specific size
+    const chosenSize = item.size || 'Standard';
+    if (Array.isArray(product.sizes)) {
+      const sizeObj = product.sizes.find((s) => s.size === chosenSize) || product.sizes[0];
+      if (sizeObj) {
+        sizeObj.stock = Math.max(0, (sizeObj.stock || 0) - qty);
+      }
+      const updatedTotalStock = product.sizes.reduce((sum, s) => sum + (s.stock || 0), 0);
+      db.updateById('products', product.id, {
+        sizes: product.sizes,
+        totalStock: updatedTotalStock,
+        isSoldOut: updatedTotalStock === 0
+      });
+    }
+
+    processedItems.push({
+      productId: product.id,
+      title: product.title,
+      price: unitPrice,
+      originalPrice: product.price,
+      quantity: qty,
+      size: chosenSize,
+      barcode: product.barcode || '',
+      sku: product.sku || '',
+      image: product.images?.[0] || '',
+      subtotal: itemTotal
+    });
+  }
+
+  const numDiscount = Math.max(0, Number(discountAmount) || 0);
+  const discountedSubtotal = Math.max(0, subtotal - numDiscount);
+  const taxAmount = Math.round((discountedSubtotal * (Number(taxPercent) || 0)) / 100);
+  const totalAmount = Math.round(discountedSubtotal + taxAmount);
+
+  const invoiceNumber = `INV-POS-${Math.floor(100000 + Math.random() * 900000)}`;
+  const orderId = `ord_pos_${uuidv4().slice(0, 8)}`;
+
+  const newOrder = {
+    id: orderId,
+    orderNumber: `ORD-POS-${Math.floor(10000 + Math.random() * 90000)}`,
+    invoiceNumber,
+    source: 'POS_BILLING',
+    userId: null,
+    customerName,
+    customerEmail: customerEmail || 'store@yuvaattire.com',
+    customerPhone: customerPhone || 'N/A',
+    items: processedItems,
+    subtotal,
+    discount: numDiscount,
+    tax: taxAmount,
+    taxPercent: Number(taxPercent) || 0,
+    shippingFee: 0,
+    totalAmount,
+    paymentMethod,
+    isVip: Boolean(isVip),
+    vipDiscountAmount: Number(vipDiscountAmount) || 0,
+    vipDiscountPercent: Number(vipDiscountPercent) || 0,
+    paymentStatus: 'PAID',
+    orderStatus: 'DELIVERED',
+    notes,
+    shippingAddress: {
+      name: customerName,
+      street: 'In-Store POS Counter',
+      city: 'Store Counter',
+      state: 'Store',
+      pincode: '000000',
+      phone: customerPhone || 'N/A'
+    },
+    createdAt: new Date().toISOString()
+  };
+
+  db.insert('orders', newOrder);
+
+  // Record payment transaction
+  const transaction = {
+    id: `pay_tx_${uuidv4().slice(0, 8)}`,
+    transactionId: `TXN_POS_${Math.floor(100000 + Math.random() * 900000)}`,
+    orderId: newOrder.id,
+    userId: null,
+    customerName,
+    customerEmail: customerEmail || 'store@yuvaattire.com',
+    amount: totalAmount,
+    currency: 'INR',
+    method: paymentMethod,
+    status: 'SUCCESS',
+    type: 'POS_ORDER',
+    createdAt: new Date().toISOString()
+  };
+
+  db.insert('payments', transaction);
+
+  res.status(201).json({
+    success: true,
+    message: 'POS bill generated successfully',
+    order: newOrder,
+    transaction
   });
 });
 

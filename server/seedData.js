@@ -44,9 +44,25 @@ function syncAdminUser() {
   }
 }
 
+function ensureProductBarcodes() {
+  const products = db.find('products');
+  let updatedCount = 0;
+  products.forEach((p, idx) => {
+    if (!p.barcode) {
+      const generatedBarcode = `8904561${String(idx + 101).padStart(5, '0')}`;
+      db.updateById('products', p.id, { barcode: generatedBarcode });
+      updatedCount++;
+    }
+  });
+  if (updatedCount > 0) {
+    console.log(`📦 Barcode sync: Assigned barcodes to ${updatedCount} products.`);
+  }
+}
+
 async function seedDatabase() {
   // Always synchronize admin account from current environment variables (Local .env or PROD)
   syncAdminUser();
+  ensureProductBarcodes();
 
   // Check if already seeded with products
   if (db.find('products').length > 0) {

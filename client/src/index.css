@@ -54,3 +54,94 @@
 .animate-pulse-slow {
   animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* Print Styles for POS Receipts and Barcode Labels */
+@media print {
+  @page {
+    size: auto;
+    margin: 4mm 6mm;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    font-size: 11px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Hide entire page/app by default */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Unclip any modal containers during print */
+  .fixed,
+  .relative,
+  .overflow-hidden,
+  .overflow-y-auto,
+  [class*="backdrop"] {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Isolate and print ONLY the POS receipt container */
+  #printable-pos-receipt,
+  #printable-pos-receipt * {
+    visibility: visible !important;
+  }
+
+  #printable-pos-receipt {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 80mm !important; /* 80mm standard thermal roll / 1 neat page */
+    margin: 0 auto !important;
+    padding: 6px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Isolate and print barcode tag sheets */
+  #printable-barcode-sheet,
+  #printable-barcode-sheet * {
+    visibility: visible !important;
+  }
+
+  #printable-barcode-sheet {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+}

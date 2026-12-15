@@ -84,6 +84,16 @@ export default function UserProfilePage() {
             <span>{isVip ? 'VIP Club Active' : `Join VIP Club (${vipPriceText}/${vipPeriod})`}</span>
           </Link>
 
+          {(user?.email?.toLowerCase() === 'yuva@yuvaattire.com' || user?.role === 'admin') && (
+            <Link
+              to="/myadmin"
+              className="px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm"
+            >
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
+              <span>MyAdmin</span>
+            </Link>
+          )}
+
           <button
             onClick={logout}
             className="p-2.5 rounded-2xl bg-slate-100 text-slate-600 hover:text-rose-600 transition"

@@ -75,7 +75,9 @@ router.get('/', (req, res) => {
         p.description?.toLowerCase().includes(q) ||
         p.tags?.some((t) => t.toLowerCase().includes(q)) ||
         p.category.toLowerCase().includes(q) ||
-        p.subCategory?.toLowerCase().includes(q)
+        p.subCategory?.toLowerCase().includes(q) ||
+        p.barcode?.toLowerCase().includes(q) ||
+        p.sku?.toLowerCase().includes(q)
     );
   }
 
@@ -175,6 +177,31 @@ router.get('/meta/categories', (req, res) => {
     categoryCounts,
     genderCounts,
     ageGroups
+  });
+});
+
+// Fast Barcode / SKU Lookup (e.g. for POS & Barcode Scanner)
+router.get('/barcode/:code', (req, res) => {
+  const code = req.params.code?.trim();
+  if (!code) {
+    return res.status(400).json({ success: false, message: 'Barcode / SKU code is required' });
+  }
+
+  const product = db.findOne(
+    'products',
+    (p) =>
+      (p.barcode && p.barcode.toLowerCase() === code.toLowerCase()) ||
+      (p.sku && p.sku.toLowerCase() === code.toLowerCase()) ||
+      p.id.toLowerCase() === code.toLowerCase()
+  );
+
+  if (!product) {
+    return res.status(404).json({ success: false, message: 'No product found with this barcode' });
+  }
+
+  res.json({
+    success: true,
+    product
   });
 });
 
@@ -362,7 +389,8 @@ router.post('/', requireAdmin, (req, res) => {
     price: numPrice,
     discountPrice: numDiscountPrice,
     discountPercentage,
-    sku: `YUV-${category.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
+    sku: req.body.sku || `YUV-${category.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`,
+    barcode: req.body.barcode ? req.body.barcode.trim() : `8904561${Math.floor(10000 + Math.random() * 90000)}`,
     rating: null,
     reviewsCount: 0,
     isNewArrival: !!isNewArrival,

@@ -295,10 +295,18 @@ export default function Header({ onOpenAuth }) {
                         >
                           <Crown className="w-4 h-4 text-amber-500" /> VIP Club Dashboard
                         </Link>
-
                       </div>
 
                       <div className="pt-1 border-t border-slate-50">
+                        {(user.email?.toLowerCase() === 'yuva@yuvaattire.com' || isAdmin || user.role === 'admin') && (
+                          <Link
+                            to="/myadmin"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-900 bg-amber-50 hover:bg-amber-100/80 transition"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-amber-600" /> MyAdmin
+                          </Link>
+                        )}
                         <button
                           onClick={() => {
                             logout();
@@ -400,6 +408,24 @@ export default function Header({ onOpenAuth }) {
                   </Link>
                 ))}
               </div>
+
+              {/* MyAdmin Mobile Link if yuva@yuvaattire.com or Admin */}
+              {isAuthenticated && (user?.email?.toLowerCase() === 'yuva@yuvaattire.com' || isAdmin || user?.role === 'admin') && (
+                <div className="mt-3 p-3 rounded-2xl bg-slate-900 text-white shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 font-bold text-xs">
+                      <ShieldCheck className="w-4 h-4 text-amber-400" /> Admin Access
+                    </div>
+                    <Link
+                      to="/myadmin"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="px-3 py-1 bg-brand-pink text-white text-[11px] font-bold rounded-xl"
+                    >
+                      Open MyAdmin
+                    </Link>
+                  </div>
+                </div>
+              )}
 
               {/* VIP Link */}
               <div className="mt-4 p-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 shadow-md">
