@@ -101,9 +101,6 @@ export default function RazorpayModal({
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold tracking-wide text-sm uppercase text-blue-200">Razorpay Trusted Gateway</span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-400/30">
-                  TEST SANDBOX
-                </span>
               </div>
               <h3 className="text-xl font-bold tracking-tight">Yuva Attire Kids Store</h3>
             </div>
