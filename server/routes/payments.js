@@ -7,28 +7,32 @@ const db = require('../db');
 const { verifyToken, requireAdmin, optionalAuth } = require('../middleware/auth');
 const { getVipConfig } = require('../vipConfig');
 
-// Razorpay setup (Uses provided env keys or standard sandbox test key)
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_YuvaAttireDemoKey2026';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'yuva_attire_razorpay_secret_key_2026';
+// Razorpay setup - dynamically reads env or uses configured keys
+const getRazorpayClient = () => {
+  const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_UCJmr0rfGPjkFl';
+  const keySecret = process.env.RAZORPAY_KEY_SECRET || 'kHrByp2YKnQAjnYb8znrd08k';
 
-let razorpayInstance = null;
-try {
-  // If not mock prefix, initialize official client
-  if (!RAZORPAY_KEY_ID.includes('DemoKey')) {
-    razorpayInstance = new Razorpay({
-      key_id: RAZORPAY_KEY_ID,
-      key_secret: RAZORPAY_KEY_SECRET
-    });
+  let instance = null;
+  if (!keyId.includes('DemoKey')) {
+    try {
+      instance = new Razorpay({
+        key_id: keyId,
+        key_secret: keySecret
+      });
+    } catch (e) {
+      console.error('Error creating Razorpay instance:', e.message);
+    }
   }
-} catch (e) {
-  console.log('Using robust Razorpay sandbox mode:', e.message);
-}
+
+  return { instance, keyId, keySecret };
+};
 
 // Get Razorpay Public Key for Frontend Checkout Modal
 router.get('/key', (req, res) => {
+  const { keyId } = getRazorpayClient();
   res.json({
     success: true,
-    keyId: RAZORPAY_KEY_ID
+    keyId
   });
 });
 
@@ -42,6 +46,7 @@ router.post('/create-order', optionalAuth, async (req, res) => {
 
   const amountInPaise = Math.round(Number(amount) * 100);
   const orderReceipt = receipt || `rcpt_${uuidv4().slice(0, 10)}`;
+  const { instance: razorpayInstance, keyId: currentKeyId } = getRazorpayClient();
 
   try {
     if (razorpayInstance) {
@@ -52,10 +57,11 @@ router.post('/create-order', optionalAuth, async (req, res) => {
         notes
       };
       const rzpOrder = await razorpayInstance.orders.create(options);
+      console.log('Razorpay live order created successfully:', rzpOrder.id, 'Amount (paise):', amountInPaise);
       return res.json({
         success: true,
         order: rzpOrder,
-        keyId: RAZORPAY_KEY_ID
+        keyId: currentKeyId
       });
     }
 
@@ -112,10 +118,12 @@ const handleVerifyPayment = (req, res) => {
     razorpay_order_id.startsWith('order_rzp_')
   );
 
+  const { instance: razorpayInstance, keySecret: currentKeySecret } = getRazorpayClient();
+
   // Validate strict HMAC signature only for real Razorpay SDK responses
   if (razorpayInstance && razorpay_signature && !isMockSignature) {
     const generatedSignature = crypto
-      .createHmac('sha256', RAZORPAY_KEY_SECRET)
+      .createHmac('sha256', currentKeySecret)
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest('hex');
     isSignatureValid = generatedSignature === razorpay_signature;
