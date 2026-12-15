@@ -2,11 +2,15 @@ const fs = require('fs');
 const path = require('path');
 
 const DB_PATH = path.join(__dirname, '', 'database.json');
+const BACKUP_DIR = path.join(__dirname, '', 'backups');
 
-// Ensure data folder exists
+// Ensure data & backup folders exist
 const dataDir = path.dirname(DB_PATH);
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
+}
+if (!fs.existsSync(BACKUP_DIR)) {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
 }
 
 class Database {
@@ -22,6 +26,7 @@ class Database {
       coupons: []
     };
     this.init();
+    this.scheduleDailyBackup();
   }
 
   init() {
@@ -44,6 +49,59 @@ class Database {
     } catch (err) {
       console.error('Failed to save DB to file:', err.message);
     }
+  }
+
+  // Create daily dated snapshot: server/data/backups/database-YYYY-MM-DD.json
+  createDailyBackup() {
+    try {
+      if (!fs.existsSync(BACKUP_DIR)) {
+        fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      }
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const backupPath = path.join(BACKUP_DIR, `database-${todayStr}.json`);
+
+      fs.writeFileSync(backupPath, JSON.stringify(this.data, null, 2), 'utf-8');
+      console.log(`[Database Backup] Daily snapshot saved: database-${todayStr}.json`);
+
+      // Keep only last 30 daily backups to save disk space
+      this.cleanupOldBackups(30);
+    } catch (err) {
+      console.error('[Database Backup] Error creating daily backup:', err.message);
+    }
+  }
+
+  cleanupOldBackups(maxRetentionDays = 30) {
+    try {
+      if (!fs.existsSync(BACKUP_DIR)) return;
+      const files = fs.readdirSync(BACKUP_DIR)
+        .filter((f) => f.startsWith('database-') && f.endsWith('.json'))
+        .sort();
+
+      if (files.length > maxRetentionDays) {
+        const filesToDelete = files.slice(0, files.length - maxRetentionDays);
+        filesToDelete.forEach((f) => {
+          try {
+            fs.unlinkSync(path.join(BACKUP_DIR, f));
+            console.log(`[Database Backup] Pruned old backup: ${f}`);
+          } catch (_) {}
+        });
+      }
+    } catch (e) {
+      // ignore cleanup errors
+    }
+  }
+
+  scheduleDailyBackup() {
+    // Run backup snapshot on startup
+    setTimeout(() => {
+      this.createDailyBackup();
+    }, 2000);
+
+    // Schedule automated backup check every 12 hours
+    setInterval(() => {
+      this.createDailyBackup();
+    }, 12 * 60 * 60 * 1000);
   }
 
   // Generic helpers

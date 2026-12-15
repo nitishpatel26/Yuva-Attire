@@ -598,4 +598,35 @@ router.post('/pos-order', requireAdmin, (req, res) => {
   });
 });
 
+// ADMIN: Trigger Manual Database Backup Snapshot (Supports both GET and POST)
+const handleCreateBackup = (req, res) => {
+  try {
+    db.createDailyBackup();
+    const todayStr = new Date().toISOString().split('T')[0];
+    res.json({
+      success: true,
+      message: `Daily database backup snapshot saved successfully as database-${todayStr}.json`
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to create backup', error: err.message });
+  }
+};
+
+router.get('/backup/create', requireAdmin, handleCreateBackup);
+router.post('/backup/create', requireAdmin, handleCreateBackup);
+
+// ADMIN: Download Database Backup File (.json)
+router.get('/backup/download', requireAdmin, (req, res) => {
+  try {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const dataString = JSON.stringify(db.data, null, 2);
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename=yuva-attire-backup-${todayStr}.json`);
+    res.send(dataString);
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to export database backup', error: err.message });
+  }
+});
+
 module.exports = router;

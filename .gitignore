@@ -18,5 +18,5 @@ Thumbs.db
 .vscode/
 *.log
 
-server/data/database.json
 server/database.json
+server/backups/
