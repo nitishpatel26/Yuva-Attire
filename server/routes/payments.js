@@ -86,8 +86,8 @@ router.post('/create-order', optionalAuth, async (req, res) => {
   }
 });
 
-// Verify Payment Signature & Process Order / VIP Membership
-router.post('/verify', optionalAuth, (req, res) => {
+// Verify Payment Signature & Process Order / VIP Membership (Supports /verify and /verify-payment)
+const handleVerifyPayment = (req, res) => {
   const {
     razorpay_order_id,
     razorpay_payment_id,
@@ -190,7 +190,10 @@ router.post('/verify', optionalAuth, (req, res) => {
     message: 'Payment verified and recorded successfully',
     transaction
   });
-});
+};
+
+router.post('/verify', optionalAuth, handleVerifyPayment);
+router.post('/verify-payment', optionalAuth, handleVerifyPayment);
 
 // GET Payment Transactions / Tracking (Admin: all, User: their own)
 router.get('/transactions', verifyToken, (req, res) => {
